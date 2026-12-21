@@ -15,7 +15,7 @@ import pg from "pg";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const REPO = path.resolve(ROOT, "../..");
-const NAME = "pd-migrate-004-test";
+const NAME = "pd-migrate-004-" + randomUUID();
 const PORT = 55437;
 const pw = { admin: randomBytes(10).toString("hex"), owner: randomBytes(10).toString("hex"), app: randomBytes(10).toString("hex") };
 const url = (u, p, db = "prodigital_vitrine") => `postgresql://${u}:${p}@127.0.0.1:${PORT}/${db}`;
@@ -31,7 +31,6 @@ const run = (...args) => spawnSync(process.execPath, [path.join(REPO, "scripts",
 });
 
 try {
-  try { docker("rm", "-f", NAME); } catch { /* absent */ }
   docker("run", "-d", "--name", NAME, "-e", `POSTGRES_PASSWORD=${pw.admin}`, "-p", `127.0.0.1:${PORT}:5432`, "postgres:17-alpine");
   for (let i = 0; i < 80; i++) { try { await sql(url("postgres", pw.admin, "postgres"), "SELECT 1"); break; } catch { await sleep(500); } }
   // État de production : base dédiée, rôles, 001→003 appliquées par le propriétaire, droits runtime, données réelles simulées.
@@ -57,12 +56,14 @@ try {
   assert.equal(apply.status, 0, apply.stderr);
   assert.match(apply.stdout, /Sauvegarde : .*avant-004/);
   assert.match(apply.stdout, /Migration appliquée : 004-admin-analytics-seo\.sql/);
+  assert.match(apply.stdout, /Migration appliquée : 005-software\.sql/);
   const dumps = readdirSync(path.join(work, "backups"), { recursive: true }).filter((f) => String(f).endsWith(".dump"));
   assert.equal(dumps.length, 1);
   ok("--confirm : sauvegarde vérifiée (pg_dump + pg_restore --list) AVANT la migration, puis 004 appliquée et tracée");
 
   const app = url("site_vitrine", pw.app);
   assert.equal((await sql(app, "SELECT draft->>'name' AS n FROM cms.entries WHERE slug = 'atlas'")).rows[0].n, "Atlas");
+  assert.equal((await sql(app, "SELECT core_application_code FROM cms.entries WHERE slug = 'atlas'")).rows[0].core_application_code, null);
   await sql(app, "INSERT INTO cms.entries (organization, collection, slug, draft) VALUES ('prodigital', 'faq', 'delais', '{\"question\":\"Q\",\"answer\":\"R\"}'::jsonb)");
   await sql(app, `INSERT INTO analytics.events (id, occurred_at, session_id, visitor_day, type, path, page_type, source_type, device, browser, os) VALUES ($1, now(), $2, '0123456789abcdef0123456789abcdef', 'page_view', '/', 'home', 'direct', 'desktop', 'Chrome', 'Windows')`, [randomUUID(), randomUUID()]);
   await sql(app, "INSERT INTO seo.audits (status, scope, base_url) VALUES ('running', 'site', 'https://pro-digital.net')");

@@ -27,24 +27,26 @@ console.log(`${subjects.length} sujets vérifiés : questions, champs essentiels
 
 // Premier choix du formulaire : expertises, deux familles, « Autre besoin ».
 import { subjectTopics, topicItems, topicOf } from './contactQuestions.js';
-assert.deepEqual(subjectTopics, [...subjectGroups[0].items.map((item) => item.name), 'Formations', 'Logiciels', 'Autre besoin']);
+assert.deepEqual(subjectTopics, [...subjectGroups[0].items.map((item) => item.name), 'Formations', 'Autre besoin']);
 assert.equal(topicItems(supportName), null);
+const published = { products: [{ name: 'Atlas CRM', category: 'Relation client' }] };
+assert.equal(topicItems('Logiciels'), null);
 for (const topic of ['Formations', 'Logiciels']) {
-  const groups = topicItems(topic);
+  const groups = topicItems(topic, published);
   const categories = groups.map(group => group.category);
   assert.deepEqual(categories, [...categories].sort((a, b) => a.localeCompare(b, 'fr')), `catégories triées (${topic})`);
   for (const group of groups) {
     assert.deepEqual(group.names, [...group.names].sort((a, b) => a.localeCompare(b, 'fr')), `noms triés (${group.category})`);
-    for (const name of group.names) { assert.ok(isKnownSubject(name)); assert.equal(topicOf(name), topic); }
+    for (const name of group.names) { assert.ok(isKnownSubject(name, published)); assert.equal(topicOf(name, published), topic); }
   }
 }
 assert.equal(topicItems('Formations').flatMap(group => group.names).length, subjectGroups[1].items.length);
-assert.equal(topicItems('Logiciels').flatMap(group => group.names).length, subjectGroups[2].items.length);
-assert.equal(topicOf('Genesis CRM'), 'Logiciels');
+assert.equal(topicItems('Logiciels', published).flatMap(group => group.names).length, 1);
+assert.equal(topicOf('Genesis CRM'), '');
 assert.equal(topicOf(supportName), supportName);
 assert.equal(topicOf('Sujet inconnu'), '');
 console.log('Sujets en deux niveaux vérifiés : familles, tri par catégorie puis par nom.');
 
 import { subjectTopicGroups } from './contactQuestions.js';
-assert.deepEqual(subjectTopicGroups.map(group => group.names), [subjectGroups[0].items.map((item) => item.name), ['Formations', 'Logiciels']]);
+assert.deepEqual(subjectTopicGroups.map(group => group.names), [subjectGroups[0].items.map((item) => item.name), ['Formations']]);
 assert.deepEqual([...subjectTopicGroups.flatMap(group => group.names), 'Autre besoin'], subjectTopics);

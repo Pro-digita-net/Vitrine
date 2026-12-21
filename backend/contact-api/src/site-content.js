@@ -4,11 +4,12 @@
 //   - réglages du formulaire (paramètres du site › Formulaire de contact) : destinataires de la notification, accusé de réception.
 // En cas d'indisponibilité de la base, les valeurs intégrées s'appliquent (le formulaire reste utilisable).
 
+import { publishedSoftware } from "./commerce-catalog.js";
 import { config } from "./config.js";
 import { getPool } from "./db.js";
 import { mapEntry, mapFormEntry } from "../../../shared/cmsCatalog.js";
 import { definitionFor, readContent, SITE_SLUG } from "../../../shared/siteContent.js";
-import { services as staticServices, formations as staticFormations, products as staticProducts } from "../../../shared/data.js";
+import { services as staticServices, formations as staticFormations } from "../../../shared/data.js";
 
 const TTL = 30000;
 let cache = { at: 0, value: null };
@@ -28,7 +29,7 @@ async function published() {
     catalog: {
       services: services.length ? services : staticServices,
       formations: rows.some((r) => r.collection === "formations") ? of("formations", mapEntry) : staticFormations,
-      products: rows.some((r) => r.collection === "saas") ? of("saas", mapEntry) : staticProducts,
+      products: (await publishedSoftware()).entries.map(row => mapEntry(row)),
       forms: forms.length ? forms : null,
     },
     site: rows.find((r) => r.collection === "pages" && r.slug === SITE_SLUG)?.content ?? null,

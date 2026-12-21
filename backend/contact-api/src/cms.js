@@ -7,6 +7,7 @@
 //   /api/v1/admin/cms/...  voir ADMIN_ROUTES plus bas.
 // Brouillons, entrées archivées et fichiers non publiés n'apparaissent jamais en public.
 
+import { adminSoftware, marketing, publishedSoftware, verifyCode } from "./commerce-catalog.js";
 import { createHash } from "node:crypto";
 import { config } from "./config.js";
 import { features, getPool, withTransaction } from "./db.js";
@@ -18,7 +19,7 @@ export const COLLECTIONS = ["pages", "realisations", "services", "saas", "format
 const PUBLIC_COLLECTIONS = COLLECTIONS.filter((c) => c !== "media");
 const ORG_RE = /^[a-z0-9][a-z0-9-]{1,62}$/;
 const SLUG_RE = /^[a-z0-9][a-z0-9-]{0,119}$/;
-const ENTRY = `e.id, e.collection, e.slug, e.sort_order, e.draft, e.file_id, e.published_revision_id, e.published_at,
+const ENTRY = `e.id, e.core_application_code, e.collection, e.slug, e.sort_order, e.draft, e.file_id, e.published_revision_id, e.published_at,
   e.published_by, e.archived_at, e.version::text AS version, e.created_at, e.updated_at,
   r.content AS published, r.number AS published_revision`;
 const ADMIN_HEADERS = { "X-Robots-Tag": "noindex, nofollow, noarchive" };
@@ -33,6 +34,7 @@ export const contentHash = (content) => createHash("sha256").update(canonical(co
 // ───────────────────────────── Lecture publique ─────────────────────────────
 
 export async function publicEntries(org, collection) {
+  if (collection === "saas") return org === config.cms.organization ? (await publishedSoftware()).entries : [];
   const { rows } = await getPool().query(
     `SELECT e.id, e.slug, e.sort_order, r.content, e.published_at
        FROM cms.entries e JOIN cms.revisions r ON r.id = e.published_revision_id
@@ -212,16 +214,21 @@ const ADMIN_ROUTES = [
         ORDER BY e.collection, e.sort_order, e.slug LIMIT 1000`,
       [config.cms.organization, collection, archived],
     );
+    if (collection === "saas") {
+      const applications = await adminSoftware(); // Réservé aux sessions CMS autorisées.
+      return { data: rows.map(row => ({ ...row, application: applications.find(a => a.code === row.core_application_code) })), applications };
+    }
     return { data: rows };
   }],
   ["POST", /^\/entries$/, async ({ ctx, req }) => {
     requirePermission(ctx, "cms.read", "cms.write");
     const body = await readJson(req, 300 * 1024);
-    onlyKeys(body, ["collection", "slug", "sort_order", "draft", "file_id"]);
+    onlyKeys(body, ["collection", "slug", "sort_order", "draft", "file_id", "core_application_code"]);
     if (!COLLECTIONS.includes(body.collection)) throw new HttpError(422, "collection", "Collection inconnue.");
     if (body.collection === "faq" && !(await features()).faq) throw new HttpError(503, "migration_required", "La FAQ nécessite la migration 004 de la base.");
     const slug = parseSlug(body.slug);
-    const draft = parseDraft(body.draft);
+    const code = body.collection === "saas" ? await verifyCode(body.core_application_code) : null;
+    const draft = code ? marketing(parseDraft(body.draft)) : parseDraft(body.draft);
     const order = body.sort_order === undefined ? 0 : parseOrder(body.sort_order);
     if ((body.collection === "media") !== isUuid(body.file_id)) throw new HttpError(422, "file_id", "file_id requis pour un média, interdit sinon.");
     const row = await withTransaction(async (client) => {
@@ -230,9 +237,9 @@ const ADMIN_ROUTES = [
         if (!f.rows[0]) throw new HttpError(422, "file_id", "Fichier inconnu.");
       }
       const { rows } = await client.query(
-        `INSERT INTO cms.entries (organization, collection, slug, sort_order, draft, file_id, created_by, updated_by)
-         VALUES ($1, $2, $3, $4, $5::jsonb, $6, $7, $7) ON CONFLICT (organization, collection, slug) DO NOTHING RETURNING id`,
-        [config.cms.organization, body.collection, slug, order, JSON.stringify(draft), body.file_id ?? null, ctx.actor],
+        `INSERT INTO cms.entries (organization, collection, slug, sort_order, draft, file_id, created_by, updated_by, core_application_code)
+         VALUES ($1, $2, $3, $4, $5::jsonb, $6, $7, $7, $8) ON CONFLICT DO NOTHING RETURNING id`,
+        [config.cms.organization, body.collection, slug, order, JSON.stringify(draft), body.file_id ?? null, ctx.actor, code],
       );
       if (!rows[0]) throw new HttpError(409, "slug_taken", "Cet identifiant existe déjà dans la collection.");
       await audit(client, ctx, "entry.create", { entry: rows[0].id, file: body.file_id }, { collection: body.collection, slug });
@@ -272,14 +279,18 @@ const ADMIN_ROUTES = [
   ["PATCH", /^\/entries\/([^/]+)$/, async ({ ctx, req, params }) => {
     requirePermission(ctx, "cms.read", "cms.write");
     const body = await readJson(req, 300 * 1024);
-    onlyKeys(body, ["slug", "sort_order", "draft"]);
+    onlyKeys(body, ["slug", "sort_order", "draft", "core_application_code"]);
     const changes = {};
+    if (body.core_application_code !== undefined) changes.code = await verifyCode(body.core_application_code);
     if (body.slug !== undefined) changes.slug = parseSlug(body.slug);
     if (body.sort_order !== undefined) changes.sort_order = parseOrder(body.sort_order);
     if (body.draft !== undefined) changes.draft = parseDraft(body.draft);
     if (!Object.keys(changes).length) throw new HttpError(422, "empty", "Aucune modification fournie.");
     const row = await mutate(req, ctx, params[0], async (client, entry) => {
       if (entry.archived_at) throw new HttpError(409, "archived", "Entrée archivée : restaurez-la avant de la modifier.");
+      if (changes.code && (entry.collection !== "saas" || entry.core_application_code || entry.published_revision_id))
+        throw new HttpError(409, "binding", "Seule une fiche historique dépubliée peut être rattachée.");
+      if (entry.collection === "saas" && changes.draft) changes.draft = marketing(changes.draft);
       // L'URL publique dépend du slug : changer celui d'une entrée publiée doit passer par une dépublication.
       if (changes.slug && changes.slug !== entry.slug && entry.published_revision_id) {
         throw new HttpError(409, "slug_published", "Identifiant d'une entrée publiée non modifiable (URL publique) : dépubliez d'abord.");
@@ -287,8 +298,8 @@ const ADMIN_ROUTES = [
       try {
         await client.query(
           `UPDATE cms.entries SET slug = COALESCE($2, slug), sort_order = COALESCE($3, sort_order),
-                  draft = COALESCE($4::jsonb, draft), updated_by = $5 WHERE id = $1`,
-          [entry.id, changes.slug ?? null, changes.sort_order ?? null, changes.draft ? JSON.stringify(changes.draft) : null, ctx.actor],
+                  draft = COALESCE($4::jsonb, draft), core_application_code = COALESCE($6, core_application_code), updated_by = $5 WHERE id = $1`,
+          [entry.id, changes.slug ?? null, changes.sort_order ?? null, changes.draft ? JSON.stringify(changes.draft) : null, ctx.actor, changes.code ?? null],
         );
       } catch (error) {
         if (error?.code === "23505") throw new HttpError(409, "slug_taken", "Cet identifiant existe déjà dans la collection.");
@@ -302,6 +313,11 @@ const ADMIN_ROUTES = [
     requirePermission(ctx, "cms.read", "cms.publish");
     const row = await mutate(req, ctx, params[0], async (client, entry) => {
       if (entry.archived_at) throw new HttpError(409, "invalid_state", "Entrée archivée : restaurer avant de publier.");
+      if (entry.collection === "saas") {
+        await verifyCode(entry.core_application_code);
+        if (!entry.draft.description?.trim?.()) throw new HttpError(422, "description", "Complétez la description avant publication.");
+        entry.draft = marketing(entry.draft);
+      }
       const rev = await nextRevision(client, entry, entry.draft, "publish", ctx);
       await client.query(
         "UPDATE cms.entries SET published_revision_id = $2, published_at = clock_timestamp(), published_by = $3, updated_by = $3 WHERE id = $1",
@@ -354,10 +370,12 @@ const ADMIN_ROUTES = [
     requirePermission(ctx, "cms.read", "cms.write", "cms.publish");
     if (!isUuid(params[1])) throw new HttpError(404, "not_found", "Révision introuvable.");
     const row = await mutate(req, ctx, params[0], async (client, entry) => {
+      if (entry.collection === "saas") await verifyCode(entry.core_application_code);
       if (entry.archived_at) throw new HttpError(409, "archived", "Entrée archivée : restaurez-la avant.");
       const { rows } = await client.query("SELECT id, number, content FROM cms.revisions WHERE id = $1 AND entry_id = $2", [params[1], entry.id]);
       if (!rows[0]) throw new HttpError(404, "not_found", "Révision introuvable.");
-      // Restaurer = nouvelle révision publiée, copie exacte de l'ancienne ; l'historique reste intact.
+      // Les anciennes révisions restent intactes. Ne jamais republier de données commerciales historiques.
+      if (entry.collection === "saas") rows[0].content = marketing(rows[0].content);
       const rev = await nextRevision(client, entry, rows[0].content, "restore", ctx, rows[0].id);
       await client.query(
         `UPDATE cms.entries SET draft = $2::jsonb, published_revision_id = $3, published_at = clock_timestamp(),

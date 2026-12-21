@@ -25,7 +25,7 @@ export default function Seo() {
 }
 
 function SeoTitles() {
-  const { data, loading, error } = useLoad(() => Promise.all(["pages", "services", "formations", "saas", "realisations"].map((c) => cms.entries(c))), []);
+  const { data, loading, error } = useLoad(() => Promise.all(["pages", "services", "formations", "saas", "realisations"].map((c) => cms.related(c))), []);
   const rows = [];
   if (data) {
     const [pages, ...catalogs] = data;
@@ -40,8 +40,8 @@ function SeoTitles() {
       for (const entry of catalogs[i]) {
         const d = entry.draft ?? {};
         const path = `${cat.path}/${entry.slug}`;
-        const suffix = { formations: " — Formation", saas: " — Logiciel en préparation", realisations: " — Réalisation" }[collection] ?? "";
-        rows.push({ key: entry.id, label: `${cat.label} › ${d.name ?? entry.slug}`, path, title: d.seoTitle || `${d.name ?? entry.slug}${suffix} — ProDigital`, description: d.seoDescription || d.description || "", custom: Boolean(d.seoTitle || d.seoDescription), state: entryState(entry), edit: `${baseOf(collection)}/${collection}/${entry.id}` });
+        const suffix = { formations: " — Formation", saas: " — Logiciel", realisations: " — Réalisation" }[collection] ?? "";
+        rows.push({ key: entry.id, label: `${cat.label} › ${entry.application?.name ?? d.name ?? entry.slug}`, path, title: d.seoTitle || `${entry.application?.name ?? d.name ?? entry.slug}${suffix} — ProDigital`, description: d.seoDescription || d.description || "", custom: Boolean(d.seoTitle || d.seoDescription), state: entryState(entry), edit: `${baseOf(collection)}/${collection}/${entry.id}` });
       }
     });
   }

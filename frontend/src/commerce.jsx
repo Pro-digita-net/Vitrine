@@ -1,7 +1,7 @@
 import React, { useMemo } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { ArrowRight, ArrowUpRight, Check } from "lucide-react";
-import { useCommerce, usePage, useSite } from "./cms.jsx";
+import { useCatalog, useCommerce, usePage, useSite } from "./cms.jsx";
 import { rich } from "./rich.jsx";
 import { safeHref } from "../../shared/siteContent.js";
 import {
@@ -14,6 +14,10 @@ import {
   subscribeHref,
   trialOffers,
 } from "../../shared/commerceCatalog.js";
+
+// Account ne lit actuellement que les périodicités mensuelle et annuelle.
+const supported = price => ["month", "year"].includes(price?.interval) && price.billing_model !== "custom";
+const firstPrice = offer => offer.prices.find(supported);
 
 function Arrow() {
   return <ArrowUpRight size={18} aria-hidden="true" />;
@@ -150,6 +154,7 @@ export function CommerceCatalog() {
 export function CommerceDetail() {
   const commerce = useCommerce();
   const { application } = useParams();
+  const presentation = useCatalog().products.find(p => p.application === application);
   const { hero } = usePage("logiciel-detail").sections;
   const product = findProduct(commerce.products, application);
   if (!product) return commerce.source === "core" ? <Missing /> : (
@@ -180,9 +185,10 @@ export function CommerceDetail() {
             {product.demo_url && <Button to={product.demo_url} secondary>{hero.demoLabel}</Button>}
             <Button to={`/contact?solution=${encodeURIComponent(product.name)}`} secondary>{hero.contactLabel}</Button>
           </div>
+          {presentation && <p><Link className="quiet-link" to={"/solutions/" + presentation.id}>Présentation et ressources <Arrow /></Link></p>}
           {product.docs_url && <p><a className="quiet-link" href={product.docs_url} target="_blank" rel="noopener noreferrer">Documentation <ArrowUpRight size={16} /></a></p>}
         </div>
-        {product.logo_url && <img className="detail-visual" src={product.logo_url} alt="" />}
+        {(presentation?.logoUrl || product.logo_url) && <img className="detail-visual" src={presentation?.logoUrl || product.logo_url} alt="" />}
       </section>
       {product.features.length > 0 && (
         <section className="container section">
@@ -214,10 +220,10 @@ export function CommerceDetail() {
                 <ul className="commerce-price-list">
                   {offer.prices.map((price, i) => <li key={`${offer.code}-${i}`}>{formatPrice(price)}</li>)}
                 </ul>
-                <div className="commerce-actions">
-                  <Button to={subscribeHref({ account: commerce.account, application: product.application, plan: offer.code, interval: offer.prices[0]?.interval, trial: false })}>{hero.subscribeLabel}</Button>
-                  {offer.trial_days ? <Button secondary to={subscribeHref({ account: commerce.account, application: product.application, plan: offer.code, trial: true })}>{hero.trialLabel}</Button> : null}
-                </div>
+                {product.subscribable && firstPrice(offer) && <div className="commerce-actions">
+                  <Button to={subscribeHref({ account: commerce.account, application: product.application, plan: offer.code, interval: firstPrice(offer)?.interval, currency: firstPrice(offer)?.currency, trial: false })}>{hero.subscribeLabel}</Button>
+                  {offer.trial_days ? <Button secondary to={subscribeHref({ account: commerce.account, application: product.application, plan: offer.code, interval: firstPrice(offer)?.interval, currency: firstPrice(offer)?.currency, trial: true })}>{hero.trialLabel}</Button> : null}
+                </div>}
               </article>
             ))}
           </div>
@@ -271,7 +277,7 @@ export function PricingPage() {
                     <td>{offer.name}</td>
                     <td>{price ? formatPrice(price) : "Tarif non publié"}</td>
                     <td>{offer.trial_days ? `${offer.trial_days} jour${offer.trial_days > 1 ? "s" : ""}` : "—"}</td>
-                    <td><Link className="quiet-link" to={subscribeHref({ account: commerce.account, application: product.application, plan: offer.code, interval: price?.interval })}>Souscrire</Link></td>
+                    <td>{product.subscribable && supported(price) ? <Link className="quiet-link" to={subscribeHref({ account: commerce.account, application: product.application, plan: offer.code, interval: price?.interval, currency: price?.currency })}>Souscrire</Link> : "—"}</td>
                   </tr>
                 ))}
               </tbody>
@@ -349,10 +355,16 @@ export function ComparePage() {
                         ))}
                       </tr>
                     ))}
+                    {[...new Set(offers.flatMap(o => Object.keys(o.quotas)))].map(code => (
+                      <tr key={"quota-" + code}>
+                        <th scope="row">{product.features.find(f => f.code === code)?.name || code}</th>
+                        {offers.map(o => <td key={o.code}>{o.quotas[code] == null ? "—" : JSON.stringify(o.quotas[code])}</td>)}
+                      </tr>
+                    ))}
                     <tr>
                       <th scope="row">Souscription</th>
                       {offers.map((offer) => (
-                        <td key={offer.code}><Link className="quiet-link" to={subscribeHref({ account: commerce.account, application: product.application, plan: offer.code })}>Souscrire</Link></td>
+                        <td key={offer.code}>{product.subscribable && firstPrice(offer) ? <Link className="quiet-link" to={subscribeHref({ account: commerce.account, application: product.application, plan: offer.code, interval: firstPrice(offer)?.interval, currency: firstPrice(offer)?.currency })}>Souscrire</Link> : "—"}</td>
                       ))}
                     </tr>
                   </tbody>
@@ -415,7 +427,7 @@ export function TrialPage() {
   const commerce = useCommerce();
   const { heading } = usePage("essai").sections;
   const { empty } = usePage("logiciels").sections;
-  const rows = trialOffers(commerce.products);
+  const rows = trialOffers(commerce.products.filter(p => p.subscribable)).filter(({ offer }) => firstPrice(offer));
   return (
     <>
       <Breadcrumb items={[{ label: { crumb: "essai" } }]} />
@@ -434,7 +446,7 @@ export function TrialPage() {
                 <h2>{offer.name}</h2>
                 <p>Durée d’essai publiée : {offer.trial_days} jour{offer.trial_days > 1 ? "s" : ""}.</p>
                 <p className="expertise-price">{offerPriceLabel(offer)}</p>
-                <Button to={subscribeHref({ account: commerce.account, application: product.application, plan: offer.code, trial: true })}>Poursuivre l’essai</Button>
+                <Button to={subscribeHref({ account: commerce.account, application: product.application, plan: offer.code, interval: firstPrice(offer)?.interval, currency: firstPrice(offer)?.currency, trial: true })}>Poursuivre l’essai</Button>
               </article>
             ))}
           </div>
@@ -462,12 +474,13 @@ export function SubscribePage() {
   const trial = params.get("trial") === "1";
   const product = findProduct(commerce.products, application);
   const offer = findOffer(product, plan);
+  const price = offer?.prices.find(p => supported(p) && (!params.get("interval") || p.interval === params.get("interval")) && (!params.get("currency") || p.currency === params.get("currency")));
   const href = subscribeHref({
     account: commerce.account,
     application,
     plan,
-    interval: params.get("interval") || offer?.prices[0]?.interval,
-    currency: params.get("currency") || offer?.prices[0]?.currency,
+    interval: price?.interval,
+    currency: price?.currency,
     trial,
   });
   const external = href.startsWith("http");
@@ -479,13 +492,13 @@ export function SubscribePage() {
         <h1>{rich(heading.title)}</h1>
         <p>{rich(heading.text)}</p>
         <div className="commerce-recap">
-          <p><strong>Logiciel :</strong> {product?.name || application || "Non précisé"}</p>
-          <p><strong>Offre :</strong> {offer?.name || plan || "Non précisée"}</p>
+          <p><strong>Logiciel :</strong> {product?.name || "Non précisé"}</p>
+          <p><strong>Offre :</strong> {offer?.name || "Non précisée"}</p>
           {offer && <p><strong>Tarif publié :</strong> {offerPriceLabel(offer)}</p>}
           {trial && offer?.trial_days ? <p><strong>Essai publié :</strong> {offer.trial_days} jour{offer.trial_days > 1 ? "s" : ""}.</p> : null}
           {trial && offer && !offer.trial_days ? <p>Aucune durée d’essai n’est publiée pour cette offre.</p> : null}
         </div>
-        {commerce.account.ready ? (
+        {!product?.subscribable || !price || !offer || offer.kind === "option" || (trial && !offer.trial_days) ? <Link className="quiet-link" to="/tarifs">Consulter les offres disponibles</Link> : commerce.account.ready ? (
           <>
             <p>{rich(heading.accountReady)}</p>
             {external ? <a className="button" href={href}>{heading.continueLabel} <Arrow /></a> : <Button to={href}>{heading.continueLabel}</Button>}

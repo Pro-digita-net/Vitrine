@@ -18,7 +18,7 @@ function cat(override) {
 export const subjectGroups = [
   { label: "Nos expertises", items: defaultServices },
   { label: "Nos formations", items: defaultFormations },
-  { label: "Nos logiciels à venir", items: defaultProducts },
+  { label: "Nos logiciels", items: defaultProducts },
 ];
 
 export function isKnownSubject(subject, override) {
@@ -40,9 +40,7 @@ export function subjectTopicGroupsOf(override) {
 export const subjectTopicGroups = subjectTopicGroupsOf();
 
 export const subjectTopics = [
-  ...defaultServices.map((item) => item.name),
-  "Formations",
-  "Logiciels",
+  ...subjectTopicGroups.flatMap(group => group.names),
   "Autre besoin",
 ];
 
@@ -145,8 +143,8 @@ export function getContactQuestions(subject, override) {
   };
   const product = products.find((item) => item.name === subject);
   if (product) return {
-    title: "Vos attentes pour ce futur logiciel",
-    hint: "Ce logiciel est à venir. Vos réponses nous aident à comprendre vos usages ; il ne s’agit pas d’une commande.",
+    title: "Vos attentes pour ce logiciel",
+    hint: "Vos réponses nous aident à comprendre vos usages ; il ne s’agit pas d’une commande.",
     fields: [
       text("goal", "Quelle tâche souhaitez-vous simplifier ?", "Ex. : suivre les demandes et éviter les oublis", true),
       select("priority", "Votre priorité", ({

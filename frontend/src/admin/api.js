@@ -52,6 +52,14 @@ export async function api(path, { method = "GET", body, headers = {}, ifMatch, r
 
 export const cms = {
   entries: (collection) => api(`/api/v1/admin/cms/entries${collection ? `?collection=${collection}` : ""}`).then((r) => r.data),
+  // Les écrans transversaux restent utilisables si le registre ne répond pas.
+  related: async (collection) => {
+    try { return await cms.entries(collection); }
+    catch (error) {
+      if (collection === "saas" && error.code === "registry") return [];
+      throw error;
+    }
+  },
   entry: (id) => api(`/api/v1/admin/cms/entries/${id}`).then((r) => r.data),
   create: (body) => api("/api/v1/admin/cms/entries", { method: "POST", body }).then((r) => r.data),
   update: (entry, changes) => api(`/api/v1/admin/cms/entries/${entry.id}`, { method: "PATCH", body: changes, ifMatch: entry.version }).then((r) => r.data),

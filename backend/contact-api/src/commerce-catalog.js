@@ -1,11 +1,34 @@
-// Catalogue commercial public : lecture seule de Core GET /api/v1/catalog.
-// La Vitrine n'écrit aucun tarif, aucune offre, aucun abonnement. Cache 60 s, comme Core.
-
-import { config } from "./config.js";
+// Intersection des présentations publiées, du registre et du catalogue public Core.
+import { config, readSecret } from "./config.js";
+import { getPool } from "./db.js";
+import { HttpError } from "./http.js";
 import { assembleCommerce, normalizeCatalog } from "../../../shared/commerceCatalog.js";
 
-const TTL = 60_000;
-let cache = { at: 0, value: null };
+async function registry() {
+  const token = readSecret("CORE_REGISTRY_TOKEN");
+  const org = process.env.CORE_ORGANIZATION_ID;
+  if (!token || !org || !config.coreApiUrl) throw new Error("configuration");
+  const signal = AbortSignal.timeout(config.coreApiTimeoutMs);
+  async function get(path) {
+    const response = await fetch(config.coreApiUrl + "/api/v1/" + path, {
+      signal, redirect: "error", headers: { Authorization: "Bearer " + token },
+    });
+    if (!response.ok) throw new Error("registry");
+    return (await response.json()).data;
+  }
+  const me = await get("me");
+  if (me.organization_id !== org || me.token_kind !== "api_key" ||
+      !Array.isArray(me.permissions) || me.permissions.length !== 1 || me.permissions[0] !== "catalog.read")
+    throw new Error("scope");
+  // Core 038 ne renvoie ici que les logiciels, y compris sans fiche commerciale.
+  const rows = await get("commerce/catalog?state=all");
+  if (!Array.isArray(rows)) throw new Error("format");
+  return rows.map(({ code, name, lifecycle, active, requires_subscription, state, public: visible }) => {
+    if (!code || !name || !["preparation","on_sale","unpublished","archived"].includes(state))
+      throw new Error("format");
+    return { code, name, lifecycle, active, requires_subscription, state, public: visible === true };
+  });
+}
 
 async function fetchCoreCatalog() {
   const base = config.coreApiUrl;
@@ -40,15 +63,65 @@ async function fetchCoreCatalog() {
   }
 }
 
-export async function publicCommerceCatalog() {
-  if (cache.value && Date.now() - cache.at < TTL) return cache.value;
-  const value = await fetchCoreCatalog();
-  cache = { at: Date.now(), value };
-  return value;
+export async function adminSoftware() {
+  const catalog = await fetchCoreCatalog();
+  try {
+    const apps = await registry();
+    return apps.map(app => ({ ...app, product: app.public && app.state === "on_sale" ? catalog.products.find(p => p.application === app.code) : undefined,
+      catalogSource: catalog.source }));
+  } catch {
+    throw new HttpError(503, "registry", "Registre Core indisponible. Vérifiez la clé et l’organisation du serveur Vitrine.");
+  }
 }
 
-export function resetCommerceCatalogCache() {
-  cache = { at: 0, value: null };
+export async function verifyCode(code) {
+  if (!code) throw new HttpError(422, "application", "Choisissez un logiciel déclaré dans Studio.");
+  const app = (await adminSoftware()).find(a => a.code === code);
+  if (!app || app.state === "archived")
+    throw new HttpError(422, "application", "Logiciel inconnu ou archivé dans Core.");
+  return code;
+}
+
+export const marketing = draft => Object.fromEntries(Object.entries(draft).filter(([key]) =>
+  ["tagline","description","category","audience","features","benefits","links","gallery","logo","media_id","imageAlt","featured","seoTitle","seoDescription"].includes(key)));
+
+// Mutualiser les lectures simultanées du HTML et du navigateur sans conserver une vente retirée.
+let pending;
+export function publishedSoftware() {
+  return pending ??= readSoftware().finally(() => { pending = null; });
+}
+
+async function readSoftware() {
+  const catalog = await fetchCoreCatalog();
+  const entries = [];
+  if (catalog.source !== "core" || !catalog.products.length) return { catalog, entries };
+  try {
+    const apps = await registry();
+    const { rows } = await getPool().query(
+      `SELECT e.id, e.slug, e.sort_order, e.core_application_code, r.content, e.published_at
+       FROM cms.entries e JOIN cms.revisions r ON r.id = e.published_revision_id
+       WHERE e.organization = $1 AND e.collection = 'saas' AND e.archived_at IS NULL
+       ORDER BY e.sort_order, e.slug`, [config.cms.organization]);
+    const products = [];
+    for (const row of rows) {
+      const app = apps.find(a => a.code === row.core_application_code && a.public && a.state === "on_sale");
+      const product = app && catalog.products.find(p => p.application === app.code);
+      if (!product) continue;
+      const content = marketing(row.content);
+      const { offers, subscribable } = product;
+      products.push({ ...product, name: app.name, offers,
+        tagline: content.tagline || "", description: content.description || "", category: content.category || "" });
+      entries.push({ ...row, content: { ...content, id: row.slug, name: app.name,
+        application: app.code, available: subscribable && offers.some(o => o.kind !== "option" && o.prices.length), appUrl: app.active && app.lifecycle === "operational" ? product.app_url : "" } });
+    }
+    return { entries, catalog: { ...catalog, products } };
+  } catch {
+    return { entries: [], catalog: { ...catalog, products: [], source: "unavailable", reason: "registry" } };
+  }
+}
+
+export async function publicCommerceCatalog() {
+  return (await publishedSoftware()).catalog;
 }
 
 /** @returns {Promise<boolean>} true si la route a été traitée. */
@@ -63,7 +136,7 @@ export async function handleCommerceCatalog(req, res, url) {
   const body = JSON.stringify({ data: catalog.products, source: catalog.source, reason: catalog.reason, account: catalog.account });
   res.writeHead(200, {
     "Content-Type": "application/json; charset=utf-8",
-    "Cache-Control": "public, max-age=60",
+    "Cache-Control": "no-store",
     "X-Content-Type-Options": "nosniff",
   });
   res.end(req.method === "HEAD" ? undefined : body);

@@ -47,6 +47,8 @@ export function mapEntry(entry, { base = "", org = "" } = {}) {
   if (!Array.isArray(item.features)) item.features = [];
   if (!Array.isArray(item.deliverables)) item.deliverables = [];
   if (!Array.isArray(item.questions)) item.questions = [];
+  if (content.logo) item.logoUrl = mediaUrl(base, org, content.logo);
+  if (Array.isArray(content.gallery)) item.gallery = content.gallery.map(x => ({ ...x, src: mediaUrl(base, org, x.media_id) }));
   const mediaId = content.media_id || content.mediaId;
   if (mediaId && !item.image) {
     const url = mediaUrl(base, org, mediaId);

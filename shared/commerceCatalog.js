@@ -65,6 +65,7 @@ function normalizeProduct(row) {
   return {
     application,
     name,
+    subscribable: row.subscribable === true,
     tagline: text(row.tagline),
     description: text(row.description),
     category: text(row.category),

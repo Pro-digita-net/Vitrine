@@ -11,17 +11,15 @@ import { getPool } from "./db.js";
 import { HttpError, send } from "./http.js";
 import { SITE_PAGES } from "../../../shared/siteContent.js";
 import { services as staticServices } from "../../../shared/data.js";
-import { publicCommerceCatalog } from "./commerce-catalog.js";
+import { publishedSoftware } from "./commerce-catalog.js";
 
 const PREFIX = { services: "/expertises", formations: "/formations", saas: "/solutions", realisations: "/realisations" };
-let cache = { at: 0, value: null };
 
 /** Adresses publiées : pages fixes, fiches publiées (et intégrées tant que leur catalogue n'est pas repris). */
-export async function publishedPaths() {
-  if (cache.value && Date.now() - cache.at < 10000) return cache.value;
+export async function publishedPaths(snapshot) {
   const { rows } = await getPool().query(
     `SELECT collection, slug, published_at FROM cms.entries
-      WHERE organization = $1 AND archived_at IS NULL AND published_revision_id IS NOT NULL AND collection IN ('services', 'formations', 'saas', 'realisations')
+      WHERE organization = $1 AND archived_at IS NULL AND published_revision_id IS NOT NULL AND collection IN ('services', 'formations', 'realisations')
       ORDER BY sort_order, slug`,
     [config.cms.organization],
   );
@@ -36,10 +34,10 @@ export async function publishedPaths() {
     for (const r of list) paths.set(`${PREFIX[c]}/${r.slug}`, r.published_at);
   }
   try {
-    const commerce = await publicCommerceCatalog();
+    const { catalog: commerce, entries } = snapshot ?? await publishedSoftware();
+    for (const row of entries) paths.set("/solutions/" + row.slug, row.published_at);
     for (const product of commerce.products) paths.set(`/logiciels/${product.application}`, null);
   } catch { /* catalogue Core indisponible : les fiches commerciales restent en 404 */ }
-  cache = { at: Date.now(), value: paths };
   return paths;
 }
 
@@ -60,13 +58,11 @@ export async function handlePublicRoutes(req, res, url) {
     const origin = config.publicSiteUrl;
     const paths = await publishedPaths();
     const body = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${[...paths].map(([p, at]) => `<url><loc>${xml(origin + p)}</loc>${at ? `<lastmod>${new Date(at).toISOString().slice(0, 10)}</lastmod>` : ""}</url>`).join("")}</urlset>\n`;
-    res.writeHead(200, { "Content-Type": "application/xml; charset=utf-8", "Cache-Control": "public, max-age=300" });
+    res.writeHead(200, { "Content-Type": "application/xml; charset=utf-8", "Cache-Control": "no-cache" });
     res.end(req.method === "HEAD" ? undefined : body);
     return true;
   }
   return false;
 }
 
-/** Tests : vide le cache. */
-export const resetPublicRoutesCache = () => { cache = { at: 0, value: null }; };
 export { send };

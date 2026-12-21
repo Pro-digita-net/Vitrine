@@ -385,3 +385,10 @@ textarea.a-input { resize: vertical; line-height: 1.5; }
   .a-tabs { flex-wrap: wrap; overflow: visible; }
   .a-tabs a { padding: 8px 12px; }
 }
+
+.software-row,.software-actions { display:flex; align-items:center; gap:12px; flex-wrap:wrap }
+.software-row { justify-content:space-between; margin-block:16px; padding:24px; overflow-wrap:anywhere }
+.software-row h2 { margin:6px 0 12px }
+.software-info { display:grid; gap:14px; overflow-wrap:anywhere }
+.software-info p { margin:4px 0 }
+@media(max-width:680px){.software-row {align-items:stretch;flex-direction:column;padding:18px}.software-actions .a-btn{white-space:normal;height:auto;min-height:44px}}

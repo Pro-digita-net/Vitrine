@@ -4,7 +4,7 @@ const base = [
  ['/', 'Création de sites web, conseil et assistance informatique', 'ProDigital accompagne les professionnels : création de sites internet, conseil informatique, assistance et formations numériques. Parlons de votre projet.'],
  ['/expertises', 'Création web, conseil et support informatique', 'Découvrez les expertises ProDigital : création de sites internet, conseil informatique, formation et assistance pour les professionnels.'],
  ['/formations', 'Formations web, bureautique et informatique', 'Découvrez nos formations WordPress, Excel, Microsoft 365, sécurité numérique et intelligence artificielle. Présentez-nous vos besoins.'],
- ['/solutions', 'Nos logiciels en préparation', 'Découvrez les logiciels en préparation chez ProDigital : CRM, assistance informatique, facturation et portail client.'],
+ ['/solutions', 'Nos logiciels', 'Découvrez les fonctionnalités et les ressources des logiciels ProDigital.'],
  ['/logiciels', 'Logiciels proposés à la souscription', 'Consultez les logiciels, offres et tarifs publiés par ProDigital. Les montants affichés sont ceux du catalogue commercial.'],
  ['/tarifs', 'Tarifs publiés des logiciels', 'Consultez les tarifs publiés des logiciels ProDigital. Aucun montant n’est estimé : un tarif absent reste indiqué comme non publié.'],
  ['/comparer', 'Comparer les offres logicielles', 'Comparez les offres publiées d’un logiciel ProDigital : fonctionnalités, essais et tarifs issus du catalogue commercial.'],
@@ -16,7 +16,7 @@ const base = [
  ['/confidentialite', 'Confidentialité et données personnelles', 'Découvrez comment ProDigital utilise les informations du formulaire de contact et comment nous contacter à propos de vos données.'],
 ];
 export const pages = Object.fromEntries(base.map(([path,title,description]) => [path,{title:title+' — ProDigital',description}]));
-for (const [prefix,items] of [['expertises',services],['formations',formations],['solutions',products]]) for (const item of items) pages['/'+prefix+'/'+item.id] = {title:item.name+(prefix==='formations'?' — Formation':prefix==='solutions'?' — Logiciel en préparation':'')+' — ProDigital',description:item.description};
+for (const [prefix,items] of [['expertises',services],['formations',formations],['solutions',products]]) for (const item of items) pages['/'+prefix+'/'+item.id] = {title:item.name+(prefix==='formations'?' — Formation':prefix==='solutions'?' — Logiciel':'')+' — ProDigital',description:item.description};
 export function metadata(path) {
   const clean = path.replace(/\/$/,'') || '/';
   if (clean === '/souscrire' && pages[clean]) return { ...pages[clean], noindex: true };

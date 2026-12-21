@@ -67,8 +67,11 @@ async function loadDraftCatalog(signal) {
   if (!res.ok) throw new Error(res.status === 401 ? "Session d’administration expirée : reconnectez-vous dans /admin." : `Aperçu indisponible (HTTP ${res.status}).`);
   const rows = (await res.json()).data ?? [];
   const of = (collection, map) => ({ ok: true, items: rows.filter((r) => r.collection === collection).map((r) => map({ id: r.id, slug: r.slug, content: r.draft }, { base: CMS_BASE, org: CMS_ORG })).filter(Boolean) });
+  const registry = await fetch(CMS_BASE + "/api/v1/admin/cms/entries?collection=saas", { signal, headers: { Authorization: "Bearer " + session.access } });
+  const software = registry.ok ? (await registry.json()).data.filter(r => r.application).map(r =>
+    mapEntry({ slug: r.slug, content: { ...r.draft, id: r.slug, name: r.application.name, application: r.application.code } }, { base: CMS_BASE, org: CMS_ORG })) : [];
   const assembled = assembleCatalog({
-    saas: of("saas", mapEntry),
+    saas: { ok: true, items: software },
     formations: of("formations", mapEntry),
     forms: of("forms", mapFormEntry),
     services: of("services", mapEntry),

@@ -32,7 +32,7 @@ export default function SeoAudit() {
   const me = useMe();
   const [busy, run] = useAction();
   const list = useLoad(() => api("/api/v1/admin/seo/audits").then((r) => r.raw), []);
-  const entries = useLoad(() => Promise.all(["services", "formations", "saas", "realisations"].map((c) => cms.entries(c))).then(([services, formations, saas, realisations]) => ({ services, formations, saas, realisations })), []);
+  const entries = useLoad(() => Promise.all(["services", "formations", "saas", "realisations"].map((c) => cms.related(c))).then(([services, formations, saas, realisations]) => ({ services, formations, saas, realisations })), []);
   const [selected, setSelected] = useState(null);
   const [compareWith, setCompareWith] = useState("");
   const [scope, setScope] = useState("site");

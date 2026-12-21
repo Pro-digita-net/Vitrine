@@ -52,6 +52,11 @@ services:
     environment:
       PORT: "8788"
       # Obligatoire : base PostgreSQL (rôle `site_vitrine`, schéma `site`).
+      ACCOUNT_PUBLIC_URL: ${ACCOUNT_PUBLIC_URL:-}
+      CORE_API_URL: ${CORE_API_URL:-https://api.pro-digital.net}
+      CORE_REGISTRY_TOKEN: ${CORE_REGISTRY_TOKEN:-}
+      CORE_REGISTRY_TOKEN_FILE: ${CORE_REGISTRY_TOKEN_FILE:-}
+      CORE_ORGANIZATION_ID: ${CORE_ORGANIZATION_ID:-}
       DATABASE_URL: ${DATABASE_URL:?DATABASE_URL est requis pour le service api}
       DATABASE_SSL: ${DATABASE_SSL:-}
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-https://pro-digital.net,https://www.pro-digital.net}

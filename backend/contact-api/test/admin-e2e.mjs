@@ -16,12 +16,13 @@ import http from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { pathToFileURL } from "node:url";
 import pg from "pg";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const DIST = path.resolve(ROOT, "../../frontend/dist");
-const CONTAINER = "site-vitrine-admin-e2e-pg";
+const CONTAINER = "site-vitrine-admin-" + randomUUID();
 const PG_PORT = Number(process.env.ADMIN_E2E_PG_PORT || 55436);
 const CDP_PORT = 9351;
 const pw = { admin: randomBytes(12).toString("hex"), owner: randomBytes(12).toString("hex"), app: randomBytes(12).toString("hex") };
@@ -36,6 +37,7 @@ const ok = (label) => { passed += 1; console.log(`  ✔ ${label}`); };
 const step = (label) => console.log(`\n▶ ${label}`);
 async function sql(u, text, params) { const c = new pg.Client({ connectionString: u }); await c.connect(); try { return await c.query(text, params); } finally { await c.end(); } }
 const servers = [];
+const corePools = [];
 const listen = (handler, port = 0) => new Promise((r) => { const s = http.createServer(handler); servers.push(s); s.listen(port, "127.0.0.1", () => r(`http://127.0.0.1:${s.address().port}`)); });
 const docker = (...args) => execFileSync("docker", args, { stdio: ["ignore", "pipe", "pipe"] }).toString().trim();
 
@@ -154,10 +156,11 @@ async function browser() {
   // Captures facultatives (ADMIN_E2E_SHOTS=<dossier>) : écran ordinateur puis mobile, pour la relecture visuelle.
   const shot = async (name) => {
     const dir = process.env.ADMIN_E2E_SHOTS;
-    if (!dir) return;
+    if (!dir || (process.env.CATALOG_SHOTS_ONLY && !["catalogue","fiche","offres"].includes(name))) return;
     for (const [w, h, suffix] of [[1440, 1000, "desktop"], [390, 844, "mobile"]]) {
       await send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile: suffix === "mobile" });
       await sleep(500);
+      if (["catalogue","fiche","offres"].includes(name)) assert.ok(await evaluate("document.documentElement.scrollWidth <= innerWidth"), name + " " + w);
       const { result } = await send("Page.captureScreenshot", { format: "png", captureBeyondViewport: false });
       writeFileSync(path.join(dir, `${name}-${suffix}.png`), Buffer.from(result.data, "base64"));
     }
@@ -179,6 +182,169 @@ const HELPERS = `
 `;
 
 // ───────────── Scénario ─────────────
+// Deux bases jetables du même conteneur. Aucun fichier de configuration Core chargé.
+async function startCatalogCore() {
+  const dir = process.env.VITRINE_TEST_CORE || "C:/API ProDigital Core/API ProDigital Core";
+  const load = p => import(pathToFileURL(path.join(dir,p)).href);
+  await sql(ADMIN(),"CREATE DATABASE prodigital");
+  const db = ADMIN("prodigital");
+  docker("cp",path.join(dir,"db/foundation/prodigital-core.sql"),CONTAINER+":/tmp/core.sql");
+  docker("exec",CONTAINER,"psql","-X","-q","-U","postgres","-d","prodigital","-f","/tmp/core.sql");
+  execFileSync(process.execPath,["--import","tsx","src/scripts/migrate.ts"],{ cwd:dir,env:{...process.env,MIGRATION_DATABASE_URL:db} });
+  await load("node_modules/tsx/dist/esm/index.mjs");
+  const {createCoreApp} = await load("src/core/app.ts");
+  const {loadConfig} = await load("src/config.ts");
+  const {createLogger} = await load("src/shared/logger.ts");
+  const owner = randomBytes(32).toString("base64url");
+  const reader = randomBytes(32).toString("base64url");
+  const org = "00000000-0000-4000-8000-000000000001";
+  await sql(db, "ALTER ROLE pd_core_login PASSWORD '"+pw.app+"'; ALTER ROLE pd_site_login PASSWORD '"+pw.app+"'");
+  for (const [key,kind,role] of [[owner,"session","owner"],[reader,"api_key","viewer"]]) {
+    const uid = randomUUID();
+    await sql(db,"INSERT INTO iam.users(id,email,given_name,family_name) VALUES($1,$2,'Test','Local')",[uid,role+"@example.test"]);
+    await sql(db,"INSERT INTO iam.memberships(organization_id,user_id,role) VALUES($1,$2,$3)",[org,uid,role]);
+    await sql(db,"INSERT INTO iam.access_tokens(organization_id,user_id,token_hash,kind,scopes,granular_scopes,expires_at) VALUES($1,$2,sha256(convert_to($3,'UTF8')),$4,'{catalog.read}',CASE WHEN $5::boolean THEN ARRAY[]::text[] END,now()+interval '1 hour')",[org,uid,key,kind,kind==="api_key"]);
+  }
+  const pool = role => {
+    const pool = new pg.Pool({connectionString:url(role,pw.app,"prodigital"),allowExitOnIdle:true});
+    corePools.push(pool);
+    return pool;
+  };
+  const base = loadConfig({ NODE_ENV:"development" });
+  const api = await listen(createCoreApp({config:{...base,core:{...base.core,storageDir:work},rateLimit:{...base.rateLimit,max:100000,store:"memory"}},pool:pool("pd_core_login"),sitePool:pool("pd_site_login"),log:createLogger("catalog-test")}));
+  Object.assign(process.env,{CORE_API_URL:api,CORE_REGISTRY_TOKEN:reader,CORE_REGISTRY_TOKEN_FILE:"",CORE_ORGANIZATION_ID:org,ACCOUNT_PUBLIC_URL:"https://account.example.test",RENDER_CACHE_MS:"10000"});
+  return async (method,route,body) => {
+    const r = await fetch(api+"/api/v1/"+route,{method,headers:{authorization:"Bearer "+owner,"Content-Type":"application/json","Idempotency-Key":randomUUID()},body:JSON.stringify(body)});
+    if (!r.ok) throw new Error(route+" "+r.status+" "+await r.text());
+  };
+}
+
+async function catalogJourney({b,core,SITE,API,pub}) {
+  const list = SITE + "/admin/prestations/saas";
+  const declare = (name,lifecycle="operational") => core("PUT","applications/atlas",{name,active:true,lifecycle});
+  await b.goto(list);
+  await b.waitFor('T(document.body).includes("Aucun logiciel déclaré")',"registre vierge");
+  const headers = {authorization: "Bearer " + accessToken(idp.roles), "content-type":"application/json"};
+  const entries = API + "/api/v1/admin/cms/entries";
+  const create = code => fetch(entries,{method:"POST",headers,body:JSON.stringify({collection:"saas",slug:"controle",draft:{},core_application_code:code})});
+  assert.equal((await create()).status,422);
+  assert.equal((await create("site")).status,422);
+  const org = process.env.CORE_ORGANIZATION_ID;
+  process.env.CORE_ORGANIZATION_ID = randomUUID();
+  assert.equal((await fetch(entries+"?collection=saas",{headers})).status,503);
+  process.env.CORE_ORGANIZATION_ID = org;
+  ok("Création libre, composant technique et clé d’une autre organisation refusés");
+  await declare("Atlas CRM");
+  await b.goto(list);
+  await b.waitFor('byText("a","Compléter la présentation")',"apparition depuis Core");
+  const adminList = () => fetch(entries+"?collection=saas",{headers});
+  const secret = path.join(work,"catalog.key");
+  process.env.CORE_REGISTRY_TOKEN_FILE = secret;
+  writeFileSync(secret,"invalid");
+  assert.equal((await adminList()).status,503);
+  const reader = process.env.CORE_REGISTRY_TOKEN;
+  delete process.env.CORE_REGISTRY_TOKEN;
+  writeFileSync(secret,reader);
+  const snapshot = await (await adminList()).text();
+  assert.ok(!snapshot.includes(reader));
+  assert.deepEqual(JSON.parse(snapshot).applications.map(a => [a.code,a.state]),[["atlas","preparation"]]);
+  await b.shot("catalogue");
+  assert.equal((await sql(APP,"SELECT count(*) FROM cms.entries WHERE collection='saas'")).rows[0].count,"0");
+  await b.evaluate('click("a","Compléter la présentation")');
+  await b.waitFor('document.querySelector("#f-description")',"éditeur");
+  await b.evaluate('type("#f-description","Présentation locale")');
+  await b.evaluate('click("button","Enregistrer le brouillon")');
+  await b.waitFor('byText("button","Publier (activer)")',"brouillon créé");
+  const editor = await b.evaluate("location.href");
+  assert.equal((await create("atlas")).status,409);
+  const draft = (await sql(APP,"SELECT draft FROM cms.entries WHERE core_application_code='atlas'")).rows[0].draft;
+  for (const key of ["name","price","available","offers","status","application"]) assert.ok(!(key in draft));
+  await b.goto(editor);
+  await b.waitFor('document.querySelector("#f-description")?.value === "Présentation locale"',"persistance");
+  await b.evaluate('type("#f-description","Présentation modifiée")');
+  await b.evaluate('type("#f-seoTitle","Présentation Atlas locale")');
+  await b.evaluate('click("button","Publier (activer)")');
+  await b.waitFor('toast().includes("publiée")',"publication");
+  assert.deepEqual(await pub("saas"),[]);
+  ok("Registre vierge, création Core, apparition, brouillon, actualisation, modification et publication CMS seule");
+  const product = status => core("PUT","commerce/products/atlas",{name:"Atlas CRM",visibility:"public",status,billing_modes:["flat"]});
+  await product("on_sale");
+  const plan = "commerce/offers/atlas/pro";
+  await core("PUT",plan,{name:"Pro",audience:"public"});
+  await core("POST",plan+"/versions",{commercially_available:true,trial_days:14});
+  await core("POST",plan+"/versions/1/publish");
+  await core("PUT",plan,{name:"Pro",audience:"public",published:true});
+  await core("POST",plan+"/prices",{amount_cents:1500,currency:"EUR",interval:"month",billing_model:"flat"});
+  await b.goto(editor);
+  await b.waitFor('T(document.body).includes("Essai de 14 jours")',"offre");
+  await b.shot("fiche");
+  await b.evaluate('click("button","Se déconnecter")');
+  await b.waitFor('byText("button","Se connecter")',"déconnexion");
+  await b.evaluate('click("button","Se connecter")');
+  await b.waitFor('document.querySelector(".a-kpis")',"reconnexion");
+  await b.goto(editor);
+  await b.waitFor('document.querySelector("#f-description")?.value === "Présentation modifiée"',"persistance après reconnexion");
+  await declare("Atlas renommé");
+  const rows = await pub("saas");
+  assert.equal(rows[0].content.name,"Atlas renommé");
+  assert.equal(rows[0].content.description,"Présentation modifiée");
+  for (const route of ["/solutions/atlas","/api/v1/public/catalog","/sitemap.xml"]) {
+    assert.ok(!(await (await fetch(SITE+route)).text()).includes(reader));
+  }
+  ok("Secret fichier prioritaire, rotation et absence dans les réponses admin et publiques");
+  await b.goto(SITE+"/solutions/atlas");
+  await b.waitFor('document.title.includes("Présentation Atlas locale")',"SEO");
+  await b.goto(SITE+"/logiciels/atlas");
+  await b.waitFor(`all("a").some(a => a.href.startsWith("https://account.example.test/souscrire?application=atlas&plan=pro"))`,"lien Account");
+  assert.match(await b.evaluate('T(document.querySelector(".commerce-offer"))'), /15,00/);
+  await b.shot("offres");
+  await b.goto(SITE+"/tarifs");
+  await b.waitFor('T(document.body).includes("15,00")',"tarif public");
+  await b.goto(SITE+"/comparer?logiciel=atlas");
+  await b.waitFor('T(document.body).includes("15,00")',"comparatif");
+  assert.match(await (await fetch(SITE+"/sitemap.xml")).text(), /solutions\/atlas/);
+  ok("Offre et prix Core, persistance après reconnexion, renommage, SEO et lien Account");
+  await b.goto(list);
+  await b.evaluate('click("button","Dépublier")');
+  await b.waitFor('T(document.body).includes("Brouillon")',"retrait");
+  assert.deepEqual(await pub("saas"),[]);
+  await b.goto(editor);
+  await b.evaluate('click("button","Publier (activer)")');
+  await b.waitFor('toast().includes("publiée")',"republication");
+  assert.equal((await pub("saas")).length,1);
+  await product("draft");
+  assert.deepEqual(await pub("saas"),[]);
+  await product("on_sale");
+  assert.equal((await pub("saas")).length,1);
+  await core("PUT","applications/atlas",{name:"Atlas renommé",active:false});
+  const publicCatalog = () => fetch(API+"/api/v1/public/catalog").then(r => r.json());
+  const inactive = (await publicCatalog()).data[0];
+  assert.equal(inactive.subscribable,false);
+  assert.equal(inactive.offers[0].prices[0].amount_cents,1500);
+  for (const route of ["/logiciels/atlas","/tarifs","/comparer?logiciel=atlas","/souscrire?application=atlas&plan=pro"]) {
+    await b.goto(SITE+route);
+    await b.waitFor('T(document.body).includes("15,00")',"prix conservé "+route);
+    assert.equal(await b.evaluate('all("a").some(a => a.href.startsWith("https://account.example.test/souscrire"))'),false);
+  }
+  ok("Logiciel fermé : tarifs conservés sans souscription ni essai");
+  await declare("Atlas renommé","archived");
+  assert.equal((await (await adminList()).json()).applications[0].state,"archived");
+  assert.deepEqual(await pub("saas"),[]);
+  assert.deepEqual((await (await fetch(API+"/api/v1/public/catalog")).json()).data,[]);
+  assert.doesNotMatch(await (await fetch(SITE+"/sitemap.xml")).text(), /\/(solutions|logiciels)\/atlas/);
+  await b.goto(editor);
+  await b.waitFor('document.querySelector("#f-description")?.value === "Présentation modifiée"',"historique conservé");
+  await declare("Atlas renommé");
+  await product("retired");
+  const retired = (await (await adminList()).json()).applications[0];
+  assert.equal(retired.state,"archived");
+  assert.equal(retired.lifecycle,"operational");
+  assert.deepEqual(await pub("saas"),[]);
+  assert.equal((await create("atlas")).status,422);
+  assert.deepEqual(b.consoleErrors,[]);
+  ok("Dépublication des deux côtés, republication unique, archivage et conservation");
+}
+
 async function main() {
   assert.ok(CHROME, "Chrome introuvable (ADMIN_E2E_CHROME)");
   assert.ok(existsSync(path.join(DIST, "admin.html")), "build du site absent : npm --prefix ../../frontend run build");
@@ -186,7 +352,6 @@ async function main() {
   process.env.SSR_BUNDLE = path.resolve(DIST, "../ssr-dist/entry-server.js");
 
   step("Préparation : PostgreSQL jetable, base dédiée, migrations, droits runtime");
-  try { docker("rm", "-f", CONTAINER); } catch { /* absent */ }
   docker("run", "-d", "--rm", "--name", CONTAINER, "-e", `POSTGRES_PASSWORD=${pw.admin}`, "-p", `127.0.0.1:${PG_PORT}:5432`, "--tmpfs", "/var/lib/postgresql/data", "postgres:17-alpine");
   for (let i = 0; i < 80; i++) { try { await sql(ADMIN(), "SELECT 1"); break; } catch { await sleep(500); } }
   await sql(ADMIN(), `CREATE ROLE vitrine_owner LOGIN PASSWORD '${pw.owner}'; CREATE ROLE site_vitrine LOGIN PASSWORD '${pw.app}'`);
@@ -196,6 +361,7 @@ async function main() {
   await sql(OWNER, readFileSync(path.join(ROOT, "sql/site-role-grants.sql"), "utf8"));
   ok("base jetable prête (rôle runtime sans DELETE, comme en production)");
 
+  const core = await startCatalogCore();
   idp.issuer = `${await listen(oidc)}/realms/prodigital`;
   Object.assign(process.env, {
     DATABASE_URL: APP, ALLOWED_ORIGINS: "https://pro-digital.net", MEDIA_DIR: path.join(work, "media"), WORKER_POLL_MS: "3600000",
@@ -226,6 +392,7 @@ async function main() {
     await b.waitFor(`document.querySelector(".a-kpis") && location.pathname === "/admin"`, "tableau de bord après connexion");
     assert.equal(await b.evaluate(`Boolean(JSON.parse(sessionStorage.getItem("pdv.admin.session")).access) && !localStorage.length`), true);
     ok("code d'autorisation + PKCE S256 vérifiés par le fournisseur ; jeton en sessionStorage uniquement");
+    if (process.env.CATALOG_ONLY) return await catalogJourney({b,core,SITE,API,pub});
     assert.match(await b.evaluate(`T(document.querySelector(".a-page-header h1"))`), /Bonjour Yanis/);
     assert.match(await b.evaluate(`T(document.querySelector(".a-kpis"))`), /1\s*Demandes sur 7 jours/);
     assert.match(await b.evaluate(`T(document.querySelector(".a-grid-2"))`), /Inès Morel/);
@@ -508,23 +675,7 @@ async function main() {
     await b.shot("faq-liste");
     ok("FAQ publiée sur les pages choisies seulement (accordéon), données structurées FAQPage valides");
 
-    step("Catalogue SaaS et formations : liens, disponibilité, objectifs, prérequis, programme");
-    await b.goto(`${SITE}/admin/prestations/saas/nouveau`);
-    await b.waitFor(`document.getElementById("f-name")`, "éditeur logiciel");
-    await b.evaluate(`type("#f-name", "Atlas CRM")`);
-    await b.evaluate(`type("#f-tagline", "Chaque relation mérite un suivi clair.")`);
-    await b.evaluate(`type("#f-description", "Le CRM de ProDigital.")`);
-    await b.evaluate(`type("#f-price", "À partir de 29 € par mois")`);
-    await b.evaluate(`type("#f-appUrl", "https://atlas.pro-digital.net")`);
-    await b.evaluate(`byText("label.a-check", "Application disponible").querySelector("input").click() || true`);
-    await b.evaluate(`click("button", "Enregistrer le brouillon")`);
-    await b.waitFor(`location.pathname.match(/saas\\/[0-9a-f-]{36}$/)`, "logiciel créé");
-    await b.evaluate(`click("button", "Publier (activer)")`);
-    await b.waitFor(`toast().includes("visible sur le site")`, "logiciel publié");
-    await b.goto(`${SITE}/solutions/atlas-crm`);
-    await b.waitFor(`document.querySelector(".product-app-link")?.getAttribute("href") === "https://atlas.pro-digital.net"`, "lien vers l'application");
-    assert.equal(await b.evaluate(`Boolean(document.querySelector(".product-disclaimer"))`), false);
-    assert.match(await b.evaluate(`T(document.querySelector(".expertise-price"))`), /29 €/);
+    await catalogJourney({b,core,SITE,API,pub});
     await b.goto(`${SITE}/admin/prestations/formations/nouveau`);
     await b.waitFor(`document.getElementById("f-objectives")`, "éditeur formation");
     await b.evaluate(`type("#f-name", "Excel avancé")`);
@@ -541,7 +692,7 @@ async function main() {
     await b.waitFor(`toast().includes("visible sur le site")`, "formation publiée");
     await b.goto(`${SITE}/formations/excel-avance`);
     await b.waitFor(`T(document.querySelector(".formation-goals")).includes("Construire un tableau de bord") && T(document.querySelector("main")).includes("Module 1 : tableaux croisés")`, "objectifs et programme");
-    ok("logiciel disponible avec lien d'application et tarif ; formation avec objectifs, prérequis et programme détaillé");
+    ok("formation avec objectifs, prérequis et programme détaillé");
 
     step("Formulaires : questions par sujet (validées par le serveur), messages, notifications");
     await b.goto(`${SITE}/admin/formulaires`);
@@ -734,7 +885,7 @@ async function main() {
     ok("jeton expiré renouvelé automatiquement (jeton de rafraîchissement)");
     await b.evaluate(`click("button", "Se déconnecter")`);
     await b.waitFor(`byText("button", "Se connecter")`, "retour à l'écran de connexion");
-    assert.equal(idp.logouts, 1);
+    assert.equal(idp.logouts, 2);
     assert.equal(await b.evaluate(`sessionStorage.getItem("pdv.admin.session")`), null);
     ok("déconnexion : session du fournisseur fermée, jetons effacés");
 
@@ -754,8 +905,9 @@ async function main() {
 main()
   .then(() => { console.log(`\n${passed} vérifications réussies.`); })
   .catch((error) => { console.error(`\n✖ ${error.stack || error.message}`); process.exitCode = 1; })
-  .finally(() => {
+  .finally(async () => {
     for (const s of servers) s.close();
+    await Promise.all(corePools.map(pool => pool.end()));
     try { docker("rm", "-f", CONTAINER); } catch { /* déjà supprimé */ }
     try { rmSync(work, { recursive: true, force: true }); } catch { /* fichiers Chrome encore verrouillés */ }
     setTimeout(() => process.exit(process.exitCode ?? 0), 300).unref();

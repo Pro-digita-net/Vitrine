@@ -32,9 +32,9 @@ export default function Forms() {
 /** Sujets proposés par le formulaire : expertises, formations et logiciels publiés, plus « Autre besoin ». */
 function useSubjects() {
   return useLoad(async () => {
-    const [services, formations, saas, forms] = await Promise.all(["services", "formations", "saas", "forms"].map((c) => cms.entries(c)));
-    const live = (rows) => rows.filter((e) => e.published_revision_id).map((e) => ({ id: e.slug, name: e.published?.name ?? e.draft?.name ?? e.slug }));
-    const catalog = { services: live(services).length ? live(services) : staticServices, formations: live(formations), products: live(saas) };
+    const [services, formations, saas, forms] = await Promise.all(["services", "formations", "saas", "forms"].map((c) => cms.related(c)));
+    const live = (rows) => rows.filter((e) => e.published_revision_id).map((e) => ({ id: e.slug, name: e.application?.name ?? e.published?.name ?? e.draft?.name ?? e.slug }));
+    const catalog = { services: live(services).length ? live(services) : staticServices, formations: live(formations), products: live(saas.filter(e => e.application?.product && e.application.lifecycle !== "archived")) };
     const groups = [
       { label: "Expertises", items: catalog.services },
       { label: "Formations", items: catalog.formations },

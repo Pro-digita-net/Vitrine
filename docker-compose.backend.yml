@@ -12,6 +12,9 @@ services:
       PORT: "8788"
       # Obligatoire : base dédiée prodigital_vitrine (rôle runtime `site_vitrine`, schémas `site` et `cms`).
       # DATABASE_URL ou DATABASE_URL_FILE (secret monté). Les migrations sont appliquées avec le rôle propriétaire.
+      CORE_REGISTRY_TOKEN: ${CORE_REGISTRY_TOKEN:-}
+      CORE_REGISTRY_TOKEN_FILE: ${CORE_REGISTRY_TOKEN_FILE:-}
+      CORE_ORGANIZATION_ID: ${CORE_ORGANIZATION_ID:-}
       DATABASE_URL: ${DATABASE_URL:-}
       DATABASE_URL_FILE: ${DATABASE_URL_FILE:-}
       DATABASE_SSL: ${DATABASE_SSL:-}

@@ -29,7 +29,7 @@ const SOURCE_SQL = `
     FROM cms.entries e
     JOIN core.organizations o ON o.id = e.organization_id AND o.slug = $1
     LEFT JOIN documents.files f ON f.organization_id = e.organization_id AND f.id = e.file_id
-   WHERE ($2::timestamptz IS NULL OR (e.created_at, e.id) > ($2::timestamptz, $3::uuid))
+   WHERE e.collection <> 'saas' AND ($2::timestamptz IS NULL OR (e.created_at, e.id) > ($2::timestamptz, $3::uuid))
    ORDER BY e.created_at, e.id
    LIMIT $4`;
 

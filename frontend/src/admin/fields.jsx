@@ -78,7 +78,7 @@ function ListEditor({ field, value, onChange, disabled }) {
           </div>
           <div className={`a-list-item-fields${(field.itemFields ?? []).length > 1 ? " is-grid" : ""}`}>
             {(field.itemFields ?? []).map((sub) => (
-              <Field key={sub.key} label={sub.label}>
+              sub.kind === "image" ? <FieldEditor key={sub.key} field={sub} value={item?.[sub.key]} onChange={v => update(i, sub.key, v)} disabled={disabled} /> : <Field key={sub.key} label={sub.label}>
                 <TextInput multiline={sub.kind === "textarea" || sub.kind === "rich"} rows={2} value={item?.[sub.key]} onChange={(v) => update(i, sub.key, v)} disabled={disabled} />
               </Field>
             ))}

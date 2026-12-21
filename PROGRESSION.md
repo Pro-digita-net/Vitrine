@@ -1,4 +1,12 @@
-# Progression — Site Vitrine ↔ CMS Core
+# Progression — ProDigital Vitrine
+
+## 21 décembre 2026 · Catalogue Core 038 et CMS Vitrine 005
+
+GET /commerce/catalog?state=all remplace les empreintes locales. La clé viewer est limitée à catalog.read. GET /catalog fournit les prix et le signal subscribable. Le registre Core alimente Logiciels, y compris les logiciels sans fiche. La première sauvegarde rattache le contenu au code de l’application. La présentation, les révisions, la FAQ et les médias restent dans Vitrine. La publication publique nécessite également la présence dans le catalogue commercial et un cycle non archivé. Le site ne propose plus les six exemples statiques. Les procédures antérieures décrivant leur reprise ou leur affichage sont historiques.
+
+[Rapport, matrice et captures](docs/catalogue/RAPPORT.md) · [Reprise et configuration](docs/catalogue/REPRISE.md). Aucun changement appliqué en production.
+
+## Historique des lots précédents
 
 ## Périmètre contenu
 

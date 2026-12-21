@@ -1,3 +1,4 @@
+import { formatPrice } from "../../../../shared/commerceCatalog.js";
 import React, { useEffect, useMemo, useState } from "react";
 import { Link, NavLink, useNavigate, useParams } from "react-router-dom";
 import { ArrowDown, ArrowLeft, ArrowUp, Eye, History, Import, LayoutGrid, Plus, Power, PowerOff, RotateCcw, Save, Send, Trash2 } from "lucide-react";
@@ -39,10 +40,10 @@ export const CATALOGS = {
   saas: {
     label: "Logiciels", singular: "logiciel", path: "/solutions",
     groups: [
-      { title: "Présentation", fields: [t("name", "Nom"), t("category", "Usage (catégorie)", { list: true }), t("status", "Pastille (ex. À venir)"), t("price", "Tarif (facultatif)"), t("tagline", "Accroche"), ta("description", "Description"), ta("audience", "Public concerné")] },
-      { title: "Fonctionnalités", fields: [tags("features", "Fonctionnalités envisagées")] },
-      { title: "Disponibilité et liens", fields: [{ key: "available", kind: "bool", label: "Disponibilité", checkLabel: "Application disponible (masque l’avertissement « pas encore disponible »)" }, { key: "appUrl", kind: "link", label: "Lien vers l’application (https://…)" }, { key: "links", kind: "list", label: "Autres liens (documentation, démonstration…)", itemFields: [t("label", "Libellé"), { key: "url", kind: "link", label: "Adresse" }] }] },
-      { title: "Affichage", fields: [...image, { key: "type", kind: "select", label: "Aperçu illustré", options: [["crm", "Relation client"], ["itsm", "Assistance informatique"], ["knowledge", "Connaissances"], ["invoice", "Facturation"], ["portal", "Portail client"], ["flow", "Automatisation"]] }, { key: "icon", kind: "icon", label: "Icône" }, { key: "featured", kind: "bool", label: "Mise en avant", checkLabel: "Afficher sur la page d’accueil" }] },
+      { title: "Présentation", fields: [t("tagline", "Description courte"), ta("description", "Description détaillée"), t("category", "Catégorie"), ta("audience", "Public concerné")] },
+      { title: "Points forts", fields: [tags("features", "Présentation des fonctionnalités"), tags("benefits", "Avantages")] },
+      { title: "Identité et captures", fields: [{ key: "logo", kind: "image", label: "Logo" }, { ...image[0], hint: "Image principale" }, image[1], { key: "gallery", kind: "list", label: "Galerie et captures d’écran", itemFields: [{ key: "media_id", kind: "image", label: "Image" }, t("alt", "Texte alternatif")] }] },
+      { title: "Ressources", fields: [{ key: "links", kind: "list", label: "Documentation et vidéos", itemFields: [t("label", "Libellé"), { key: "url", kind: "link", label: "Adresse HTTPS" }] }, { key: "featured", kind: "bool", label: "Accueil", checkLabel: "Mettre en avant" }] },
       { title: "Référencement", fields: seo },
     ],
   },
@@ -73,7 +74,7 @@ export const ALL_CATALOGS = { ...CATALOGS, ...EXTRA_CATALOGS };
 export const baseOf = (collection) => (EXTRA_CATALOGS[collection] ? "/contenus" : "/prestations");
 
 const allFields = (cat) => cat.groups.flatMap((g) => g.fields);
-const nameOf = (entry) => entry?.draft?.name || entry?.draft?.question || entry?.draft?.title || entry?.slug;
+const nameOf = (entry) => entry?.application?.name || entry?.draft?.name || entry?.draft?.question || entry?.draft?.title || entry?.slug;
 
 /** Brouillon nettoyé : listes sans lignes vides, champs inconnus conservés (formats importés de Core/Studio). */
 function cleanDraft(cat, state, slug) {
@@ -104,7 +105,65 @@ export default function Catalog() {
   const { collection = "services", id } = useParams();
   const cat = ALL_CATALOGS[collection];
   if (!cat) return <Notice tone="error">Catalogue inconnu.</Notice>;
+  if (!id && collection === "saas") return <SoftwareList />;
   return id ? <ItemEditor key={`${collection}/${id}`} collection={collection} cat={cat} id={id} /> : <CatalogList key={collection} collection={collection} cat={cat} />;
+}
+
+const softwareList = () => api("/api/v1/admin/cms/entries?collection=saas&include_archived=1").then(response => response.raw);
+const commercialStates = { preparation: "En préparation", on_sale: "En vente", unpublished: "Vente suspendue", archived: "Archivé" };
+const stages = { planned: "En préparation", development: "En développement", operational: "Opérationnel", archived: "Archivé" };
+function StudioLink() {
+  return <a className="a-btn a-btn-secondary" target="_blank" rel="noopener noreferrer" href="https://studio.pro-digital.net/apps/registre">Ouvrir Studio <ArrowUp size={16} style={{ transform: "rotate(45deg)" }} /></a>;
+}
+
+function SoftwareList() {
+  const me = useMe();
+  const [busy, run] = useAction();
+  const { data, error, loading, reload } = useLoad(softwareList, []);
+  const rows = data?.data ?? [];
+  const apps = data?.applications ?? [];
+  const linked = rows.filter(r => !r.archived_at && r.application);
+  const pending = apps.filter(app => app.state !== "archived" && !rows.some(r => r.core_application_code === app.code));
+  const history = rows.filter(r => !r.application);
+  const write = me.can("cms.write");
+  const change = async fn => { if (await run("change", fn, "Catalogue mis à jour.")) reload(); };
+  const move = (index, delta) => {
+    const ids = linked.map(r => r.id);
+    [ids[index], ids[index + delta]] = [ids[index + delta], ids[index]];
+    change(() => cms.reorder("saas", ids).then(() => true));
+  };
+  return <>
+    <PageHeader eyebrow="Prestations" title="Logiciels" subtitle="Les logiciels déclarés dans Studio apparaissent ici. Complétez et publiez leur présentation pour le site." actions={<StudioLink />} />
+    <Tabs />
+    {error && <Notice tone="error" title="Synchronisation impossible">{error.message}</Notice>}
+    {loading && <Spinner />}
+    {data && !apps.length && <Empty icon={LayoutGrid} title="Aucun logiciel déclaré">Le registre Core ne contient aucun logiciel commercial.</Empty>}
+    {[...linked.map(r => r.application), ...apps.filter(app => !linked.some(r => r.application.code === app.code))].map(app => {
+      const row = rows.find(r => r.core_application_code === app.code);
+      const index = linked.indexOf(row);
+      const archived = app.state === "archived";
+      const live = row?.published_revision_id && app.product && !archived;
+      return <section className="a-card software-row" key={app.code}>
+        <div><small className="a-meta">{app.code} · {stages[app.lifecycle]}</small><h2>{app.name}</h2>
+          <Badge tone={live ? "success" : "warning"}>{row?.archived_at ? "Fiche retirée" : !row ? "À compléter" : live ? "En ligne" : row.published_revision_id ? "Publication CMS · hors ligne" : "Brouillon"}</Badge>
+        </div>
+        <div><strong>{commercialStates[app.state]} · {app.catalogSource !== "core" ? "Catalogue indisponible" : app.product && !archived ? app.product.offers.length + " offre(s) publiée(s)" : "Hors catalogue public"}</strong>
+          <small className="a-sub">{row ? "/solutions/" + row.slug : "Aucune présentation enregistrée"}</small></div>
+        <div className="software-actions">
+          {write && linked.length > 1 && index >= 0 && <><Button variant="ghost" icon={ArrowUp} disabled={!index || busy} aria-label="Monter" onClick={() => move(index,-1)} /><Button variant="ghost" icon={ArrowDown} disabled={index === linked.length-1 || busy} aria-label="Descendre" onClick={() => move(index,1)} /></>}
+          {row?.published_revision_id && me.can("cms.publish") && <Button variant="ghost" icon={PowerOff} disabled={busy} onClick={() => change(() => cms.action(row,"unpublish"))}>Dépublier</Button>}
+          {row?.archived_at ? write && <Button icon={RotateCcw} onClick={() => change(() => cms.action(row,"unarchive"))}>Restaurer</Button> :
+            (row || (write && !archived)) && <Link className="a-btn a-btn-primary" to={"/prestations/saas/" + (row?.id || "nouveau?code=" + encodeURIComponent(app.code))}>{row ? "Voir la fiche" : "Compléter la présentation"}</Link>}
+        </div>
+      </section>;
+    })}
+    {history.length > 0 && <section className="a-card"><h2>Fiches historiques</h2><p>Hors ligne. Vérifiez le contenu avant de rattacher une fiche à un logiciel.</p>
+      {history.map(r => <div className="software-row" key={r.id}><Link className="a-strong-link" to={"/prestations/saas/" + r.id}>{r.slug}</Link>
+        {r.archived_at ? write && <Button onClick={() => change(() => cms.action(r,"unarchive"))}>Restaurer</Button> :
+          r.published_revision_id ? me.can("cms.publish") && <Button onClick={() => change(() => cms.action(r,"unpublish"))}>Dépublier</Button> :
+          write && !r.core_application_code && pending.map(app => <Button key={app.code} variant="secondary" onClick={() => change(() => cms.update(r,{core_application_code:app.code}))}>Rattacher à {app.name}</Button>)}</div>)}
+    </section>}
+  </>;
 }
 
 function CatalogList({ collection, cat }) {
@@ -256,7 +315,7 @@ function targetPath(target) {
 }
 function RelationPicker({ source, value, onChange, disabled }) {
   const collections = source === "services" ? ["services"] : ["services", "formations", "saas", "realisations"];
-  const { data, loading } = useLoad(() => Promise.all(collections.map((c) => cms.entries(c))), [source]);
+  const { data, loading } = useLoad(() => Promise.all(collections.map((c) => cms.related(c))), [source]);
   if (loading || !data) return <Spinner />;
   const groups = source === "services"
     ? [{ label: "Expertises", options: data[0].map((e) => [e.slug, nameOf(e)]) }]
@@ -287,12 +346,13 @@ function IconPicker({ value, onChange, disabled }) {
 }
 
 function ItemEditor({ collection, cat, id }) {
+  const software = collection === "saas";
   const isNew = id === "nouveau";
   const me = useMe();
   const navigate = useNavigate();
   const confirm = useConfirm();
   const [busy, run] = useAction();
-  const { data, loading, error, setData } = useLoad(() => (isNew ? cms.entries(collection).then((rows) => ({ rows, entry: null })) : Promise.all([cms.entries(collection), cms.entry(id)]).then(([rows, entry]) => ({ rows, entry }))), [collection, id]);
+  const { data, loading, error, setData } = useLoad(() => software ? softwareList().then(({ data: rows, applications }) => ({ rows, applications, entry: rows.find(r => r.id === id) })) : (isNew ? cms.entries(collection).then((rows) => ({ rows, entry: null })) : Promise.all([cms.entries(collection), cms.entry(id)]).then(([rows, entry]) => ({ rows, entry }))), [collection, id]);
   const entry = data?.entry ?? null;
   const [state, setState] = useState(null);
   const [slug, setSlug] = useState("");
@@ -317,18 +377,21 @@ function ItemEditor({ collection, cat, id }) {
   if (error) return <Notice tone="error" title="Élément indisponible">{error.message}</Notice>;
   if (loading || !state) return <Spinner />;
 
+  const app = data.applications?.find(a => a.code === (isNew ? new URLSearchParams(location.search).get("code") : entry?.core_application_code));
+  if (software && (isNew ? !app || app.state === "archived" || data.rows.some(r => r.core_application_code === app.code) : !entry)) return <Link className="a-btn a-btn-secondary" to="/prestations/saas">Choisir un logiciel</Link>;
   const nameKey = cat.nameKey ?? "name";
-  const effectiveSlug = isNew ? (slugTouched ? slug : slugify(state[nameKey])) : entry.slug;
+  const effectiveSlug = isNew ? (slugTouched ? slug : slugify(app?.code || state[nameKey])) : entry.slug;
   // Aperçu : la fiche publique, ou pour une question de FAQ la première page où elle s'affiche.
-  const previewPath = cat.path ? `${cat.path}/${entry?.slug}` : targetPath((state.targets ?? [])[0]);
+  const previewPath = software && !app ? null : cat.path ? `${cat.path}/${entry?.slug}` : targetPath((state.targets ?? [])[0]);
   const set = (key, v) => setState((s) => ({ ...s, [key]: v }));
   const accept = (next) => { setData((d) => ({ ...d, entry: next })); };
 
   const save = async () => {
-    if (!String(state[nameKey] ?? "").trim() || (collection === "faq" && !String(state.answer ?? "").trim())) { await confirm({ title: collection === "faq" ? "Question et réponse requises" : "Nom requis", message: "Complétez ce champ avant d’enregistrer.", confirmLabel: "Compris" }); return null; }
+    if ((!software && !String(state[nameKey] ?? "").trim()) || (collection === "faq" && !String(state.answer ?? "").trim())) { await confirm({ title: collection === "faq" ? "Question et réponse requises" : "Nom requis", message: "Complétez ce champ avant d’enregistrer.", confirmLabel: "Compris" }); return null; }
     const draft = cleanDraft(cat, state, effectiveSlug);
+    if (software) for (const key of Object.keys(draft)) if (!allFields(cat).some(f => f.key === key)) delete draft[key];
     if (isNew) {
-      const created = await run("save", () => cms.create({ collection, slug: effectiveSlug, sort_order: (data.rows ?? []).length, draft }), "Brouillon créé (inactif tant qu’il n’est pas publié).");
+      const created = await run("save", () => cms.create({ collection, core_application_code: app?.code, slug: effectiveSlug, sort_order: (data.rows ?? []).length, draft }), "Brouillon créé (inactif tant qu’il n’est pas publié).");
       if (created) navigate(`${baseOf(collection)}/${collection}/${created.id}`, { replace: true });
       return created ?? null;
     }
@@ -339,7 +402,7 @@ function ItemEditor({ collection, cat, id }) {
   const publish = async () => {
     const current = dirty ? await save() : entry;
     if (!current || isNew) return;
-    const next = await run("publish", () => cms.action(current, "publish"), entry.published_revision_id ? "Modifications publiées sur le site." : "Publiée : visible sur le site.");
+    const next = await run("publish", () => cms.action(current, "publish"), software ? "Présentation publiée dans le CMS." : entry.published_revision_id ? "Modifications publiées sur le site." : "Publiée : visible sur le site.");
     if (next) accept(next);
   };
   const openPreview = async () => {
@@ -352,9 +415,9 @@ function ItemEditor({ collection, cat, id }) {
     <>
       <PageHeader
         eyebrow={<Link to={`${baseOf(collection)}/${collection}`} className="a-back"><ArrowLeft size={14} /> {cat.label}</Link>}
-        title={isNew ? `Nouvelle ${cat.singular}` : nameOf(entry)}
+        title={app?.name || (isNew ? `Nouvelle ${cat.singular}` : nameOf(entry))}
         subtitle={<>
-          {!isNew && <StateBadge state={state_.key === "published" ? { key: "published", label: "Active" } : state_.key === "draft" ? { key: "draft", label: "Inactive (non publiée)" } : state_} />}
+          {!isNew && <StateBadge state={state_.key === "published" ? { key: "published", label: software ? "Publiée dans le CMS" : "Active" } : state_.key === "draft" ? { key: "draft", label: "Inactive (non publiée)" } : state_} />}
           {dirty && <Badge tone="warning">Modifications non enregistrées</Badge>}
           {!isNew && <span className="a-meta">Modifiée le {formatDate(entry.updated_at)}</span>}
         </>}
@@ -362,7 +425,7 @@ function ItemEditor({ collection, cat, id }) {
           {entry?.published_revision_id && <Button variant="ghost" icon={History} onClick={() => setVersions(true)}>Versions</Button>}
           {!isNew && previewPath && <Button variant="ghost" icon={Eye} onClick={openPreview}>Aperçu</Button>}
           {canWrite && <Button variant="secondary" icon={Save} onClick={save} busy={busy === "save"} disabled={!dirty}>Enregistrer le brouillon</Button>}
-          {canPublish && !isNew && <Button icon={Send} onClick={publish} busy={busy === "publish"} disabled={state_.key === "published" && !dirty}>{entry.published_revision_id ? "Publier" : "Publier (activer)"}</Button>}
+          {canPublish && !isNew && (!software || (app && app.state !== "archived")) && <Button icon={Send} onClick={publish} busy={busy === "publish"} disabled={state_.key === "published" && !dirty}>{entry.published_revision_id ? "Publier" : "Publier (activer)"}</Button>}
         </>}
       />
       {entry?.archived_at && <Notice tone="info">Élément supprimé : restaurez-le depuis la liste pour le modifier.</Notice>}
@@ -401,23 +464,39 @@ function ItemEditor({ collection, cat, id }) {
                       </Field>
                     );
                   }
-                  return <FieldEditor key={field.key} id={`f-${field.key}`} field={field} value={field.kind === "image" ? state.media_id || state.mediaId || "" : state[field.key]} onChange={(v) => set(field.key, v)} disabled={!canWrite} />;
+                  return <FieldEditor key={field.key} id={`f-${field.key}`} field={field} value={field.key === "media_id" ? state.media_id || state.mediaId || "" : state[field.key]} onChange={(v) => set(field.key, v)} disabled={!canWrite} />;
                 })}
               </div>
             </section>
           ))}
         </div>
         <aside className="a-editor-side">
+          {app && <section className="a-card software-info">
+            <h2>Catalogue Core</h2><strong>{app.code} · {stages[app.lifecycle]} · {commercialStates[app.state]}</strong>
+            <p>{app.requires_subscription ? "Abonnement requis" : "Accès sans abonnement obligatoire"}</p>
+            {!app.product && <p>{app.catalogSource === "core" ? "Hors catalogue public" : "Catalogue indisponible"}</p>}
+            {app.product?.features.map(f => <p key={f.code}>{f.name} {f.unit}</p>)}
+            {app.product?.offers.map(o => <div key={o.code}><strong>{o.name}</strong>
+              {o.prices.map((p,i) => <p key={i}>{formatPrice(p)}</p>)}
+              <p>{o.features_included.join(", ")}</p>
+              {o.min_licenses != null && <p>Minimum de licences · {o.min_licenses}</p>}
+              {o.max_licenses != null && <p>Maximum de licences · {o.max_licenses}</p>}
+              {Object.entries(o.quotas).map(([k,v]) => <p key={k}>{k} · {JSON.stringify(v)}</p>)}
+              {o.trial_days && <p>Essai de {o.trial_days} jours</p>}<p>{o.conditions}</p>
+            </div>)}
+            <StudioLink />
+            {!isNew && <Link className="a-strong-link" to="/contenus/faq">Gérer la FAQ de la fiche</Link>}
+          </section>}
           <section className="a-card">
             <header className="a-card-head"><h2>Historique</h2></header>
             <EntryHistory entry={entry} />
           </section>
-          <section className="a-card a-help">
+          {software ? <Notice>Le site affiche uniquement les présentations publiées dont la fiche commerciale est publique et en vente dans Core.</Notice> : <section className="a-card a-help">
             <p><strong>Inactive</strong> : enregistrée mais absente du site.</p>
             <p><strong>Publier</strong> : visible immédiatement sur {cat.path}.</p>
             <p>L’ordre, l’activation et la suppression se gèrent depuis la liste.</p>
             {!isNew && previewPath && <Button variant="ghost" size="sm" onClick={() => window.open(previewPath, "_blank", "noopener")}>Voir la page publique</Button>}
-          </section>
+          </section>}
         </aside>
       </div>
       {!isNew && previewPath && <PreviewDialog open={preview} onClose={() => setPreview(false)} path={previewPath} />}

@@ -9,7 +9,7 @@ mutualisés. La Vitrine ne contient ni CRM, ni console de supervision globale, n
 | Endpoint | Accès | Usage |
 |---|---|---|
 | `GET /api/v1/public/cms/{org}/{collection}` | public | contenus publiés : `pages`, `services`, `formations`, `saas`, `realisations`, `faq`, `forms` (ETag, `no-cache`) |
-| `GET /api/v1/public/catalog` | public | catalogue commercial Core (`GET /api/v1/catalog`) relu par le backend ; aucun tarif inventé ; cache 60 s |
+| `GET /api/v1/public/catalog` | public | catalogue commercial Core (`GET /api/v1/catalog`) relu par le backend ; aucun tarif inventé ; no-store |
 | `GET /api/v1/public/cms/{org}/media/{id}` | public | média publié |
 | `GET /api/v1/public/route-check?path=` | public (nginx) | 204 si une page sans pré-rendu est publiée, 403 sinon (`auth_request`) |
 | `GET /api/v1/public/sitemap.xml` | public | sitemap à jour des contenus publiés (servi à `/sitemap.xml`) |
@@ -65,14 +65,15 @@ Format des pages (collection `pages`) : celui du Site Manager de Studio, version
   Côté Vitrine, l'intégration se limiterait à un appel dans `requests-admin.js` (détail d'une demande) et à un badge.
 
 ### Core — catalogue commercial public
-- La Vitrine lit `GET /api/v1/catalog` (Core 033+) via `CORE_API_URL` (défaut `https://api.pro-digital.net`).
+- La Vitrine lit `GET /api/v1/catalog` (Core 038) via `CORE_API_URL` (défaut `https://api.pro-digital.net`).
 - Seuls les produits `visibility=public` et `status=on_sale`, les offres publiques publiées et les tarifs en vigueur sont affichés.
 - Si Core ne sert pas encore cette route (404) ou est injoignable, les pages commerciales l’indiquent. Aucun tarif de remplacement n’est affiché.
-- Le CMS éditorial de la Vitrine (`/solutions`, formations, expertises, admin) reste inchangé.
+- Depuis 005, seules les présentations publiées rattachées à un code Core apparaissent. Le backend croise par code GET /api/v1/commerce/catalog?state=all (clé de service catalog.read) et le catalogue public. Seul subscribable=true dans ce dernier autorise les actions de souscription ou d’essai. La clé serveur de lecture est obligatoire pour vérifier le registre et l’archivage. Voir [reprise du catalogue](catalogue/REPRISE.md).
+- Les données commerciales restent en lecture seule. La collection saas est exclue de l’import historique.
 
 ### ProDigital Account — seul parcours de souscription
 - La Vitrine ne crée ni abonnement, ni essai, ni paiement.
-- `ACCOUNT_PUBLIC_URL` : origine d’Account. Renseignée, les boutons Souscrire / Essai mènent à `{ACCOUNT_PUBLIC_URL}/souscrire?application=&plan=&interval=&trial=`.
+- `ACCOUNT_PUBLIC_URL` : origine d’Account. Renseignée, les boutons Souscrire / Essai mènent à `{ACCOUNT_PUBLIC_URL}/souscrire?application=&plan=&interval=&currency=&trial=`.
 - Vide, `/souscrire` reste sur la Vitrine, sans encaissement, et oriente vers le contact.
 - Account reste responsable de `POST /billing/checkout`, du retour Checkout et de `GET /account/summary`.
 

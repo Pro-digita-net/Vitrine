@@ -3,6 +3,10 @@
 Rien de ce document n'a été exécuté : chaque étape attend ton autorisation. Les ressources existantes suffisent ;
 aucune nouvelle ressource Coolify n'est nécessaire.
 
+## Prérequis catalogue 038
+
+Pour cette version, suivre la [procédure catalogue](catalogue/REPRISE.md) avant de démarrer le backend. Vérifier Core 038, la clé de service et la sauvegarde. Le script du § 1 traite toutes les migrations en attente, y compris 005-software.sql, obligatoire même si 004 est déjà installée. Vérifier la liste en simulation, puis le suivi dans site.schema_migrations et les droits. Les exemples limités à 004 décrivent le lot précédent. En cas de retour arrière conserver 005 et les révisions. Ne pas réactiver un ancien parcours de vente sans vérifier les restrictions Core.
+
 ## Ressources
 
 | Ressource | Rôle | Compose | État actuel |
@@ -80,7 +84,7 @@ qui pointe encore vers l'app 7), `VITE_CMS_ORG=prodigital`. `PD_PROXY_NETWORK` i
 
 1. Clients Keycloak créés et validés en local (docs/KEYCLOAK.md).
 2. Commit + push sur `main` (vérifier que l'app 7 ne se redéploie pas automatiquement : *Auto Deploy* désactivé).
-3. Migration 004 (§ 1).
+3. Migrations jusqu’à 005 incluse (§ 1) et configuration du secret backend.
 4. **App 12** : variables (§ 2), commit épinglé sur le nouveau SHA, *Redeploy*. Le build compile aussi le rendu serveur
    du site (étape `ssr` du Dockerfile : `npm ci` du frontend, ~1 min de plus).
 5. **App 20** : variables de build (§ 2), même SHA, *Redeploy*.

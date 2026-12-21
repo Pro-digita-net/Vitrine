@@ -257,199 +257,13 @@ function Breadcrumb({ items }) {
   );
 }
 
-function ProductPreview({ type = "crm", large = false }) {
-  return (
-    <div
-      className={`product-preview ${type} ${large ? "large" : ""}`}
-      aria-label="Aperçu illustratif de l’interface"
-    >
-      <div className="preview-sidebar">
-        <div className="preview-mark">
-          <Layers size={18} />
-        </div>
-        <LayoutDashboard />
-        <Users />
-        <Folder />
-        <MessageSquare />
-        <div className="sidebar-bottom">
-          <CircleHelp />
-        </div>
-      </div>
-      <div className="preview-app">
-        <div className="preview-top">
-          <span>
-            {type === "crm"
-              ? "Genesis"
-              : type === "itsm"
-                ? "Orbit"
-                : type === "portal"
-                  ? "Votre espace"
-                  : type === "knowledge"
-                    ? "Connaissances"
-                    : type === "invoice"
-                      ? "Facturation"
-                      : "Automatisations"}
-            <small> / Vue d’ensemble</small>
-          </span>
-          <Bell size={12} />
-          <span className="avatar">PD</span>
-        </div>
-        {type === "crm" && (
-          <div className="preview-body">
-            <div className="preview-heading">
-              Votre activité, en un regard.<span>↗</span>
-            </div>
-            <div className="mini-stats">
-              <div>
-                <small>Prospects</small>
-                <strong>24</strong>
-                <span>À suivre</span>
-              </div>
-              <div>
-                <small>Opportunités</small>
-                <strong>12</strong>
-                <span>En cours</span>
-              </div>
-              <div>
-                <small>Clients</small>
-                <strong>86</strong>
-                <span>Relations actives</span>
-              </div>
-            </div>
-            <div className="chart-panel">
-              <span>Activité commerciale</span>
-              <svg viewBox="0 0 300 80" aria-hidden="true">
-                <path
-                  d="M0 65H300M0 40H300M0 15H300"
-                  stroke="#e9edf4"
-                  fill="none"
-                />
-                <path
-                  d="M0 70L35 60L70 63L105 38L140 47L175 22L210 30L245 12L280 18L300 3"
-                  stroke="#345cff"
-                  strokeWidth="3"
-                  fill="none"
-                />
-                <path
-                  d="M0 70L35 60L70 63L105 38L140 47L175 22L210 30L245 12L280 18L300 3V80H0Z"
-                  fill="#345cff"
-                  opacity=".07"
-                />
-              </svg>
-            </div>
-          </div>
-        )}
-        {type === "itsm" && (
-          <div className="preview-body">
-            <div className="preview-heading">
-              Centre de services<span className="mini-pill">Tickets</span>
-            </div>
-            <div className="ticket-head">
-              <span>Demande</span>
-              <span>Statut</span>
-            </div>
-            {[
-              "Accès à une application",
-              "Configuration du poste",
-              "Connexion réseau",
-              "Mise à jour du logiciel",
-            ].map((x, i) => (
-              <div className="ticket-row" key={x}>
-                <span>
-                  <span className="checkbox" />
-                  {x}
-                </span>
-                <b className={`status status-${i % 3}`}>
-                  {["Ouvert", "En cours", "Résolu"][i % 3]}
-                </b>
-              </div>
-            ))}
-            <div className="ticket-footer">
-              Toutes vos demandes, au même endroit.
-            </div>
-          </div>
-        )}
-        {type === "knowledge" && (
-          <div className="preview-body knowledge-body">
-            <div className="preview-heading">Une réponse à portée de main.<BookOpen size={13} /></div>
-            <div className="knowledge-search"><Search size={11} /> Rechercher un article, une procédure…</div>
-            <div className="knowledge-topics"><span>Premiers pas</span><span>Outils & accès</span><span>Procédures</span></div>
-            {["Bien démarrer avec vos outils", "Configurer votre espace de travail", "Les réponses aux questions fréquentes"].map((title) => (
-              <div className="knowledge-row" key={title}><FileText size={12} /><span>{title}</span><ChevronRight size={12} /></div>
-            ))}
-          </div>
-        )}
-        {type === "invoice" && (
-          <div className="preview-body invoice-body">
-            <div className="preview-heading">Chaque facture, au bon endroit.<span className="mini-pill">Ce mois-ci</span></div>
-            <div className="invoice-summary"><span>Montant facturé<strong>3 050,00 €</strong></span><span className="invoice-stamp"><Check size={12} /> À jour</span></div>
-            {[["FAC-001", "1 800,00 €", "Réglée"], ["FAC-002", "1 250,00 €", "Envoyée"], ["FAC-003", "1 200,00 €", "Brouillon"]].map(([ref, amount, status], i) => (
-              <div className="invoice-row" key={ref}><span>{ref}</span><strong>{amount}</strong><span className={`status status-${[2, 0, 1][i]}`}>{status}</span></div>
-            ))}
-          </div>
-        )}
-        {type === "portal" && (
-          <div className="preview-body">
-            <div className="preview-heading">Bienvenue dans votre espace.</div>
-            <p className="preview-sub">Retrouvez l’essentiel, simplement.</p>
-            <div className="portal-grid">
-              {[
-                [MessageSquare, "Demandes"],
-                [Folder, "Documents"],
-                [Users, "Échanges"],
-              ].map(([I, label]) => (
-                <div key={label}>
-                  <I />
-                  <span>{label}</span>
-                  <ArrowRight size={13} />
-                </div>
-              ))}
-            </div>
-            <div className="portal-note">
-              <span className="small-dot" /> Votre espace de collaboration
-            </div>
-          </div>
-        )}
-        {type === "flow" && (
-          <div className="preview-body">
-            <div className="preview-heading">
-              Des tâches qui s’enchaînent.
-            </div>
-            <p className="preview-sub">Vos outils travaillent ensemble.</p>
-            <div className="workflow">
-              {[
-                [Bell, "Déclencheur"],
-                [Sparkles, "Assistant IA"],
-                [Check, "Action"],
-              ].map(([I, label], i) => (
-                <React.Fragment key={label}>
-                  {i > 0 && <ArrowRight className="workflow-arrow" />}
-                  <div>
-                    <I />
-                    <span>{label}</span>
-                  </div>
-                </React.Fragment>
-              ))}
-            </div>
-            <div className="flow-note">
-              <span className="small-dot" /> Exemple de parcours automatisé
-            </div>
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
 function ProductCard({ product }) {
   const { cardLabel } = usePage("solutions").sections.search;
   return (
     <Link className="product-card" to={`/solutions/${product.id}`}>
-      <div className="product-art">
-        <ProductPreview type={product.type} />
-        <span className="preview-label">Aperçu illustratif</span>
-      </div>
+      {(product.image || product.logoUrl) && <img className="detail-visual" src={product.image || product.logoUrl} alt={product.imageAlt || ""} />}
       <div className="product-info">
-        <div className="product-meta"><span className="category-label">{product.category}</span><span className="availability"><i />{product.status}</span></div>
+        <div className="product-meta"><span className="category-label">{product.category}</span></div>
         <div className="product-title">
           <h3>{product.name}</h3>
           <span className="round-arrow">
@@ -750,7 +564,7 @@ function Home() {
           <ServiceCards />
         </div>
       </section>}
-      {solutions.visible && <section className="section container home-solutions">
+      {solutions.visible && products.some(p => p.featured) && <section className="section container home-solutions">
         <div className="section-heading split">
           <div>
             <Eyebrow number="04">{solutions.eyebrow}</Eyebrow>
@@ -836,7 +650,7 @@ function Catalog() {
   const category = params.get("categorie") || search.allLabel;
   const categories = [
     search.allLabel,
-    ...new Set(products.map((p) => p.category)),
+    ...new Set(products.map((p) => p.category).filter(Boolean)),
   ];
   const normalize = (value) =>
     value
@@ -912,9 +726,9 @@ function Catalog() {
         ) : (
           <div className="empty-state">
             <Search />
-            <h2>{search.emptyTitle}</h2>
-            <p>{search.emptyText}</p>
-            <button className="button" onClick={() => setParams({})}>
+            <h2>{products.length ? search.emptyTitle : "Aucun logiciel publié pour le moment."}</h2>
+            {products.length > 0 && <p>{search.emptyText}</p>}
+            <button hidden={!products.length} className="button" onClick={() => setParams({})}>
               {search.resetLabel} <ArrowRight size={18} />
             </button>
           </div>
@@ -979,26 +793,22 @@ function ProductDetail() {
       />
       <section className="container product-detail-hero">
         <div>
-          <div className="product-meta detail-meta"><span className="category-label">{product.category}</span><span className="availability"><i />{product.status}</span></div>
+          <div className="product-meta detail-meta"><span className="category-label">{product.category}</span></div>
+          {product.logoUrl && <img width="64" src={product.logoUrl} alt="" />}
           <h1>{product.name}</h1>
           <h2>
             <em>{product.tagline}</em>
           </h2>
           <p>{product.description}</p>
-          {product.price && <p className="expertise-price">{product.price}</p>}
+          {product.available && <Button to={"/logiciels/" + product.application}>Voir les offres</Button>}
           <Button to={`/contact?solution=${encodeURIComponent(product.name)}`}>
             {hero.ctaLabel}
           </Button>
           {safeHref(product.appUrl) && <a className="quiet-link product-app-link" href={safeHref(product.appUrl)} target="_blank" rel="noopener noreferrer">{hero.appLinkLabel} <ArrowUpRight size={16} /></a>}
         </div>
-        <div className="detail-preview">
-          {product.image ? <img className="detail-visual" src={product.image} alt={product.imageAlt || ""} /> : <ProductPreview type={product.type} large />}
-          {!product.available && <span className="preview-label">
-            {hero.previewLabel}
-          </span>}
-        </div>
+        {product.image && <img className="detail-visual" src={product.image} alt={product.imageAlt || ""} />}
       </section>
-      {features.visible && <section className="container detail-grid section">
+      {features.visible && product.features?.length > 0 && <section className="container detail-grid section">
         <div>
           <Eyebrow number="01">{features.eyebrow}</Eyebrow>
           <h2>{rich(features.title)}</h2>
@@ -1014,6 +824,8 @@ function ProductDetail() {
           ))}
         </div>
       </section>}
+      {product.benefits?.length > 0 && <section className="container section"><h2>Avantages</h2><ul>{product.benefits.map((v,i) => <li key={i}>{v}</li>)}</ul></section>}
+      {product.gallery?.length > 0 && <section className="container products-grid">{product.gallery.map((x,i) => x.src && <img key={i} className="detail-visual" loading="lazy" src={x.src} alt={x.alt || ""} />)}</section>}
       {links.length > 0 && <section className="container product-links">
         {links.map((l, i) => <a key={`${l.url}-${i}`} className="quiet-link" href={safeHref(l.url)} {...(/^https?:/i.test(l.url) ? { target: "_blank", rel: "noopener noreferrer" } : {})}>{l.label} <ArrowUpRight size={16} /></a>)}
       </section>}
@@ -1021,7 +833,7 @@ function ProductDetail() {
         <CircleHelp />
         <p>{rich(disclaimer.text)}</p>
       </section>}
-      {related.visible && <section className="container section">
+      {related.visible && products.length > 1 && <section className="container section">
         <div className="section-heading split">
           <h2>{rich(related.title)}</h2>
           <Link to="/solutions" className="quiet-link">
@@ -1059,7 +871,7 @@ function FormationsCatalog() {
   const category = params.get("categorie") || search.allLabel;
   const categories = [
     search.allLabel,
-    ...new Set(formations.map((f) => f.category)),
+    ...new Set(formations.map((f) => f.category).filter(Boolean)),
   ];
   const normalize = (value) =>
     value
@@ -1710,7 +1522,7 @@ export function seoOverride(pathname, catalog) {
   const list = { expertises: catalog.services, formations: catalog.formations, solutions: catalog.products, realisations: catalog.realisations }[m[1]] || [];
   const item = list.find((x) => x.id === m[2]);
   if (!item) return {};
-  const suffix = { formations: " — Formation", solutions: " — Logiciel en préparation", realisations: " — Réalisation" }[m[1]] ?? "";
+  const suffix = { formations: " — Formation", solutions: " — Logiciel", realisations: " — Réalisation" }[m[1]] ?? "";
   return { title: item.seoTitle || `${item.name}${suffix} — ProDigital`, description: item.seoDescription || item.description || "", found: true };
 }
 function RouteEffects() {

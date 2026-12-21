@@ -83,13 +83,13 @@ export const SITE_PAGES = [
         f("title", "rich", "Titre", "Trois expertises.\n*Une même exigence.*"),
         f("text", "rich", "Texte", "Créer votre site, choisir vos outils\nou obtenir une assistance informatique."),
       ]),
-      sec("solutions", "Nos futurs outils", [
-        f("eyebrow", "text", "Surtitre", "NOS FUTURS OUTILS"),
-        f("title", "rich", "Titre", "Des usages concrets.\n*Des logiciels à venir.*"),
-        f("text", "rich", "Texte", "Suivi des clients, assistance informatique, procédures et facturation : découvrez les usages envisagés pour nos futurs logiciels et partagez les difficultés que vous aimeriez résoudre."),
-        f("linkLabel", "text", "Lien : libellé", "Tous les logiciels à venir"),
-        f("footerText", "text", "Texte de bas de section", "Quel outil serait utile à votre équipe ? Découvrez les projets envisagés."),
-        f("buttonLabel", "text", "Bouton : libellé", "Explorer nos futurs logiciels"),
+      sec("solutions", "Nos logiciels", [
+        f("eyebrow", "text", "Surtitre", "NOS LOGICIELS"),
+        f("title", "rich", "Titre", "Nos logiciels\n*en pratique.*"),
+        f("text", "rich", "Texte", "Découvrez les fonctionnalités de nos logiciels et les usages auxquels ils répondent."),
+        f("linkLabel", "text", "Lien : libellé", "Tous les logiciels"),
+        f("footerText", "text", "Texte de bas de section", "Quel outil serait utile à votre équipe ?"),
+        f("buttonLabel", "text", "Bouton : libellé", "Explorer le catalogue"),
       ]),
       sec("method", "Notre méthode", [f("eyebrow", "text", "Surtitre", "NOTRE MÉTHODE"), f("title", "rich", "Titre", METHOD_TITLE), steps(METHOD_STEPS)]),
       sec("realisations", "Réalisations à la une (affichée s’il existe des réalisations mises en avant)", [
@@ -197,7 +197,7 @@ export const SITE_PAGES = [
     ],
   },
   {
-    slug: "solution-detail", path: "/solutions/genesis-crm", label: "Fiche d’un logiciel (modèle)",
+    slug: "solution-detail", path: "/solutions", label: "Fiche d’un logiciel (modèle)",
     sections: [
       sec("hero", "En-tête", [
         f("ctaLabel", "text", "Bouton : libellé", "Partager mon besoin"),
@@ -205,15 +205,15 @@ export const SITE_PAGES = [
         f("previewLabel", "text", "Légende de l’illustration", "Interface illustrative · données de démonstration"),
       ]),
       sec("features", "Fonctionnalités", [
-        f("eyebrow", "text", "Surtitre", "FONCTIONNALITÉS ENVISAGÉES"),
+        f("eyebrow", "text", "Surtitre", "FONCTIONNALITÉS"),
         f("title", "rich", "Titre", "Pour quels usages,\n*pour quelles équipes ?*"),
       ]),
       sec("disclaimer", "Avertissement (logiciels non disponibles)", [
-        f("text", "rich", "Texte", "Ce logiciel n’est pas encore disponible. Les interfaces et les données sont illustratives ; les fonctionnalités envisagées peuvent évoluer. Vous pouvez nous contacter pour expliquer vos usages et contribuer à la réflexion."),
+        f("text", "rich", "Texte", "Aucune offre n’est ouverte à la souscription pour le moment."),
       ]),
       sec("related", "À découvrir aussi", [
         f("title", "rich", "Titre", "À découvrir *aussi.*"),
-        f("linkLabel", "text", "Lien : libellé", "Tous les logiciels à venir"),
+        f("linkLabel", "text", "Lien : libellé", "Tous les logiciels"),
       ]),
     ],
   },
@@ -303,21 +303,21 @@ export const SITE_PAGES = [
     slug: "solutions", path: "/solutions", label: "Nos logiciels (catalogue)",
     sections: [
       sec("heading", "En-tête du catalogue", [
-        f("eyebrow", "text", "Surtitre", "LOGICIELS À VENIR"),
-        f("title", "rich", "Titre", "Nos futurs logiciels,\n*vos usages en tête.*"),
-        f("text", "rich", "Texte", "Relation client, assistance informatique, partage des connaissances et facturation.[br-desktop] Ces logiciels sont en préparation et ne sont pas encore disponibles."),
-        f("badge", "text", "Pastille", "Logiciels à venir"),
-        f("notice", "text", "Mention", "Les aperçus illustrent des fonctionnalités envisagées. Aucune date de lancement n’est annoncée pour le moment."),
+        f("eyebrow", "text", "Surtitre", "LOGICIELS"),
+        f("title", "rich", "Titre", "Nos logiciels,\n*vos usages en tête.*"),
+        f("text", "rich", "Texte", "Découvrez les fonctionnalités, les avantages et les ressources de chaque logiciel."),
+        f("badge", "text", "Pastille", "Catalogue"),
+        f("notice", "text", "Mention", "Consultez les offres et les tarifs disponibles sur chaque fiche."),
       ]),
       sec("search", "Recherche et filtres", [
         f("placeholder", "text", "Champ de recherche : texte indicatif", "Rechercher un logiciel, un usage…"),
         f("allLabel", "text", "Filtre « tout »", "Tous les usages"),
-        f("countOne", "text", "Compteur (1 résultat, {n} = nombre)", "{n} logiciel à venir"),
-        f("countMany", "text", "Compteur (plusieurs résultats)", "{n} logiciels à venir"),
+        f("countOne", "text", "Compteur (1 résultat, {n} = nombre)", "{n} logiciel"),
+        f("countMany", "text", "Compteur (plusieurs résultats)", "{n} logiciels"),
         f("emptyTitle", "text", "Aucun résultat : titre", "Aucun logiciel ne correspond à votre recherche."),
         f("emptyText", "text", "Aucun résultat : texte", "Essayez un autre mot-clé ou élargissez les filtres."),
         f("resetLabel", "text", "Bouton de réinitialisation", "Réinitialiser la recherche"),
-        f("cardLabel", "text", "Lien de chaque carte", "Découvrir le logiciel à venir"),
+        f("cardLabel", "text", "Lien de chaque carte", "Découvrir le logiciel"),
       ]),
       sec("help", "Encadré « besoin hors cadre »", [
         f("title", "text", "Titre", "Votre besoin sort du cadre ?"),
@@ -463,7 +463,7 @@ export const SITE_SETTINGS = {
         { label: "Le studio", to: "/studio", tag: "" },
         { label: "Expertises", to: "/expertises", tag: "" },
         { label: "Formations", to: "/formations", tag: "Petit prix" },
-        { label: "Nos logiciels", to: "/solutions", tag: "À venir" },
+        { label: "Nos logiciels", to: "/solutions", tag: "" },
       ], { itemFields: [f("label", "text", "Libellé", ""), f("to", "link", "Lien", ""), f("tag", "text", "Pastille (facultatif)", "")] }),
       f("ctaLabel", "text", "Bouton : libellé", "Parlons de votre projet"),
       f("ctaLink", "link", "Bouton : lien", "/contact"),
@@ -478,7 +478,7 @@ export const SITE_SETTINGS = {
         { label: "Tarifs", to: "/tarifs" },
         { label: "Contact", to: "/contact" },
       ], { itemFields: [f("label", "text", "Libellé", ""), f("to", "link", "Lien", "")] }),
-      f("bottomText", "text", "Mention centrale", "Web · Conseil · Formations · Futurs logiciels"),
+      f("bottomText", "text", "Mention centrale", "Web · Conseil · Formations · Logiciels"),
       f("privacyLabel", "text", "Lien confidentialité", "Confidentialité"),
     ]),
     { ...band(DEFAULT_BAND), label: "Bandeau de contact (commun aux pages)" },
