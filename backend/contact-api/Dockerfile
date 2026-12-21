@@ -28,7 +28,7 @@ COPY backend/contact-api/migrations ./migrations
 COPY backend/contact-api/assets ./assets
 COPY --from=ssr /app/frontend/ssr-dist/entry-server.js ./ssr/entry-server.js
 # Sujets et champs complémentaires : la même définition que le formulaire du site.
-COPY shared/package.json shared/contactQuestions.js shared/data.js shared/cmsCatalog.js shared/siteContent.js /app/shared/
+COPY shared/package.json shared/contactQuestions.js shared/data.js shared/cmsCatalog.js shared/siteContent.js shared/commerceCatalog.js /app/shared/
 
 # Volume des médias du CMS (MEDIA_DIR) : un volume nommé monté ici hérite de ce propriétaire.
 RUN mkdir -p /data/media && chown node:node /data/media

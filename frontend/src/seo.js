@@ -5,13 +5,25 @@ const base = [
  ['/expertises', 'Création web, conseil et support informatique', 'Découvrez les expertises ProDigital : création de sites internet, conseil informatique, formation et assistance pour les professionnels.'],
  ['/formations', 'Formations web, bureautique et informatique', 'Découvrez nos formations WordPress, Excel, Microsoft 365, sécurité numérique et intelligence artificielle. Présentez-nous vos besoins.'],
  ['/solutions', 'Nos logiciels en préparation', 'Découvrez les logiciels en préparation chez ProDigital : CRM, assistance informatique, facturation et portail client.'],
+ ['/logiciels', 'Logiciels proposés à la souscription', 'Consultez les logiciels, offres et tarifs publiés par ProDigital. Les montants affichés sont ceux du catalogue commercial.'],
+ ['/tarifs', 'Tarifs publiés des logiciels', 'Consultez les tarifs publiés des logiciels ProDigital. Aucun montant n’est estimé : un tarif absent reste indiqué comme non publié.'],
+ ['/comparer', 'Comparer les offres logicielles', 'Comparez les offres publiées d’un logiciel ProDigital : fonctionnalités, essais et tarifs issus du catalogue commercial.'],
+ ['/demonstration', 'Démonstration des logiciels', 'Accédez aux démonstrations publiées des logiciels ProDigital, ou demandez une démonstration via le formulaire de contact.'],
+ ['/essai', 'Essais des logiciels ProDigital', 'Consultez les offres dont une durée d’essai est publiée. L’ouverture de l’essai se fait dans ProDigital Account.'],
+ ['/souscrire', 'Souscription via ProDigital Account', 'La Vitrine présente l’offre choisie. La souscription, l’essai et le paiement se poursuivent dans ProDigital Account.'],
  ['/studio', 'Le studio ProDigital', 'Découvrez ProDigital et notre approche de la création web, du conseil et de l’accompagnement informatique des professionnels.'],
  ['/contact', 'Contact et demande de projet', 'Présentez votre projet à ProDigital : création de site internet, formation, conseil ou assistance informatique. Contactez notre équipe.'],
  ['/confidentialite', 'Confidentialité et données personnelles', 'Découvrez comment ProDigital utilise les informations du formulaire de contact et comment nous contacter à propos de vos données.'],
 ];
 export const pages = Object.fromEntries(base.map(([path,title,description]) => [path,{title:title+' — ProDigital',description}]));
 for (const [prefix,items] of [['expertises',services],['formations',formations],['solutions',products]]) for (const item of items) pages['/'+prefix+'/'+item.id] = {title:item.name+(prefix==='formations'?' — Formation':prefix==='solutions'?' — Logiciel en préparation':'')+' — ProDigital',description:item.description};
-export function metadata(path) { return pages[path.replace(/\/$/,'') || '/'] || {title:'Page introuvable — ProDigital',description:'Cette page n’existe pas. Retrouvez les expertises et les formations ProDigital.',noindex:true}; }
+export function metadata(path) {
+  const clean = path.replace(/\/$/,'') || '/';
+  if (clean === '/souscrire' && pages[clean]) return { ...pages[clean], noindex: true };
+  if (pages[clean]) return pages[clean];
+  if (/^\/logiciels\/[^/]+$/.test(clean)) return {title:'Logiciel introuvable — ProDigital',description:'Cette fiche commerciale n’est pas publiée.',noindex:true};
+  return {title:'Page introuvable — ProDigital',description:'Cette page n’existe pas. Retrouvez les expertises et les formations ProDigital.',noindex:true};
+}
 export function tags(path, meta = metadata(path)) {
  const m=meta;
  return {description:m.description,robots:m.noindex?'noindex,follow':'index,follow,max-image-preview:large','twitter:card':'summary_large_image','twitter:title':m.title,'twitter:description':m.description,'twitter:image':origin+'/assets/photos/collaboration.jpg','og:title':m.title,'og:description':m.description,'og:url':origin+(path.replace(/\/$/,'')||'/'),'og:type':'website','og:locale':'fr_FR','og:site_name':'ProDigital','og:image':origin+'/assets/photos/collaboration.jpg','og:image:alt':'Espace de travail et collaboration professionnelle'};

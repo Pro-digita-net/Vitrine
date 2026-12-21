@@ -11,6 +11,7 @@ import { getPool } from "./db.js";
 import { HttpError, send } from "./http.js";
 import { SITE_PAGES } from "../../../shared/siteContent.js";
 import { services as staticServices } from "../../../shared/data.js";
+import { publicCommerceCatalog } from "./commerce-catalog.js";
 
 const PREFIX = { services: "/expertises", formations: "/formations", saas: "/solutions", realisations: "/realisations" };
 let cache = { at: 0, value: null };
@@ -24,7 +25,8 @@ export async function publishedPaths() {
       ORDER BY sort_order, slug`,
     [config.cms.organization],
   );
-  const paths = new Map(SITE_PAGES.filter((p) => !p.slug.endsWith("-detail") && !["realisations", "page-introuvable"].includes(p.slug)).map((p) => [p.path, null]));
+  const paths = new Map(SITE_PAGES.filter((p) => !p.slug.endsWith("-detail") && !["realisations", "page-introuvable", "logiciel-detail"].includes(p.slug)).map((p) => [p.path, null]));
+  paths.delete("/souscrire");
   const by = (c) => rows.filter((r) => r.collection === c);
   // Mêmes règles que le site (shared/cmsCatalog.js › assembleCatalog) : expertises intégrées si aucune n'est publiée ;
   // formations, logiciels et réalisations : la liste publiée fait foi, même vide.
@@ -33,6 +35,10 @@ export async function publishedPaths() {
     if (c === "realisations" && list.length) paths.set("/realisations", list[0].published_at);
     for (const r of list) paths.set(`${PREFIX[c]}/${r.slug}`, r.published_at);
   }
+  try {
+    const commerce = await publicCommerceCatalog();
+    for (const product of commerce.products) paths.set(`/logiciels/${product.application}`, null);
+  } catch { /* catalogue Core indisponible : les fiches commerciales restent en 404 */ }
   cache = { at: Date.now(), value: paths };
   return paths;
 }

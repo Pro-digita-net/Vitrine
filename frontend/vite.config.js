@@ -3,6 +3,7 @@ import react from "@vitejs/plugin-react";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { loadCatalog } from "../shared/cmsCatalog.js";
+import { assembleCommerce, normalizeCatalog } from "../shared/commerceCatalog.js";
 import { formations, products, services } from "../shared/data.js";
 
 // Mêmes adresses et même rendu qu'avec nginx + backend (frontend/nginx/default.conf) en développement :
@@ -35,6 +36,13 @@ function sameRoutesAsNginx() {
     if (status !== 204) return next();
     try {
       const catalog = await loadCatalog({ base: api, org, staticCatalog: { products, formations, services } });
+      try {
+        const commerceRes = await fetch(`${api}/api/v1/public/catalog`);
+        const commerceBody = commerceRes.ok ? await commerceRes.json() : { data: [], source: "unavailable" };
+        catalog.commerce = assembleCommerce({ products: normalizeCatalog(commerceBody), source: commerceBody.source || "unavailable", reason: commerceBody.reason || "", accountUrl: commerceBody.account?.url || "" });
+      } catch {
+        catalog.commerce = assembleCommerce({ products: [], source: "unavailable", reason: "network", accountUrl: "" });
+      }
       const { renderPage } = await vite.ssrLoadModule("/src/entry-server.jsx");
       const { head, html } = renderPage(path, catalog);
       const template = await vite.transformIndexHtml(req.url, await readFile(resolve(import.meta.dirname, "index.html"), "utf8"));

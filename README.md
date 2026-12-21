@@ -38,7 +38,7 @@ Prérequis : Docker Desktop démarré, Node 22+, la clé SSH du VPS (`~/.ssh/id_
 npm run dev          # code monté, rechargement à chaud du site (Vite) et du backend (Node)
 npm run dev:prod     # mêmes données, mais images de PRODUCTION (build Vite + nginx, backend) construites localement
 npm run dev:down     # arrêt          npm run dev:logs   # journaux
-npm run smoke        # contrôle en lecture seule : 27 pages dans Chrome, erreurs JS, CSP, statuts
+npm run smoke        # contrôle en lecture seule : pages publiques dans Chrome, erreurs JS, CSP, statuts
 npm test             # tests unitaires (backend + contenu partagé)
 ```
 

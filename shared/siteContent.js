@@ -324,6 +324,92 @@ export const SITE_PAGES = [
         f("text", "rich", "Texte", "Parlons de vos outils, de vos usages et de ce que vous souhaitez simplifier."),
         f("buttonLabel", "text", "Bouton : libellé", "Échangeons"),
       ]),
+      sec("commerce", "Lien vers le catalogue commercial", [
+        f("label", "text", "Lien : libellé", "Voir les logiciels proposés à la souscription"),
+        f("to", "link", "Lien", "/logiciels"),
+      ]),
+    ],
+  },
+  {
+    slug: "logiciels", path: "/logiciels", label: "Logiciels (catalogue commercial)",
+    sections: [
+      sec("heading", "En-tête", [
+        f("eyebrow", "text", "Surtitre", "CATALOGUE"),
+        f("title", "rich", "Titre", "Les logiciels\n*proposés.*"),
+        f("text", "rich", "Texte", "Cette liste reprend uniquement les logiciels, offres et tarifs publiés. Aucun montant n’est estimé ici."),
+      ]),
+      sec("empty", "Catalogue vide ou indisponible", [
+        f("unavailableTitle", "text", "Indisponible : titre", "Le catalogue commercial n’est pas disponible pour le moment."),
+        f("unavailableText", "rich", "Indisponible : texte", "Les offres publiées apparaîtront ici dès qu’elles seront accessibles. En attendant, vous pouvez consulter les logiciels présentés sur le site ou nous écrire."),
+        f("emptyTitle", "text", "Vide : titre", "Aucun logiciel n’est actuellement proposé à la souscription."),
+        f("emptyText", "rich", "Vide : texte", "Lorsqu’une offre sera publiée, elle apparaîtra ici avec son tarif réel."),
+      ]),
+    ],
+  },
+  {
+    slug: "logiciel-detail", path: "/logiciels/exemple", label: "Fiche commerciale d’un logiciel (modèle)",
+    sections: [
+      sec("hero", "En-tête", [
+        f("offersTitle", "text", "Titre des offres", "Offres publiées"),
+        f("subscribeLabel", "text", "Bouton de souscription", "Souscrire"),
+        f("trialLabel", "text", "Bouton d’essai", "Demander un essai"),
+        f("demoLabel", "text", "Lien de démonstration", "Voir la démonstration"),
+        f("contactLabel", "text", "Lien de contact", "Parler de ce logiciel"),
+      ]),
+    ],
+  },
+  {
+    slug: "tarifs", path: "/tarifs", label: "Tarifs",
+    sections: [
+      sec("heading", "En-tête", [
+        f("eyebrow", "text", "Surtitre", "TARIFS"),
+        f("title", "rich", "Titre", "Les tarifs\n*publiés.*"),
+        f("text", "rich", "Texte", "Chaque montant affiché provient du catalogue commercial. Un tarif absent n’est pas remplacé par une estimation."),
+      ]),
+    ],
+  },
+  {
+    slug: "comparer", path: "/comparer", label: "Comparer les offres",
+    sections: [
+      sec("heading", "En-tête", [
+        f("eyebrow", "text", "Surtitre", "COMPARAISON"),
+        f("title", "rich", "Titre", "Comparer\n*les offres.*"),
+        f("text", "rich", "Texte", "La comparaison reprend les fonctionnalités, quotas et tarifs publiés pour le logiciel choisi."),
+      ]),
+    ],
+  },
+  {
+    slug: "demonstration", path: "/demonstration", label: "Démonstrations",
+    sections: [
+      sec("heading", "En-tête", [
+        f("eyebrow", "text", "Surtitre", "DÉMONSTRATION"),
+        f("title", "rich", "Titre", "Voir un logiciel\n*en situation.*"),
+        f("text", "rich", "Texte", "Lorsqu’une adresse de démonstration est publiée, elle est proposée ici. Sinon, la demande passe par le formulaire de contact."),
+      ]),
+    ],
+  },
+  {
+    slug: "essai", path: "/essai", label: "Essais",
+    sections: [
+      sec("heading", "En-tête", [
+        f("eyebrow", "text", "Surtitre", "ESSAI"),
+        f("title", "rich", "Titre", "Les essais\n*ouverts.*"),
+        f("text", "rich", "Texte", "Seules les offres dont une durée d’essai est publiée sont listées. L’ouverture de l’essai se fait dans ProDigital Account."),
+      ]),
+    ],
+  },
+  {
+    slug: "souscrire", path: "/souscrire", label: "Souscription",
+    sections: [
+      sec("heading", "En-tête", [
+        f("eyebrow", "text", "Surtitre", "SOUSCRIPTION"),
+        f("title", "rich", "Titre", "Poursuivre\n*dans ProDigital Account.*"),
+        f("text", "rich", "Texte", "La Vitrine présente l’offre. La souscription, l’essai et le paiement se font dans ProDigital Account, afin de n’avoir qu’un seul parcours d’achat."),
+        f("accountReady", "rich", "Account configuré", "Vous allez être orienté vers ProDigital Account pour poursuivre avec l’offre choisie."),
+        f("accountMissing", "rich", "Account non configuré", "ProDigital Account n’est pas encore joignable depuis ce site. Aucun paiement n’est demandé ici. Vous pouvez nous écrire pour indiquer le logiciel et l’offre concernés."),
+        f("continueLabel", "text", "Bouton vers Account", "Continuer vers ProDigital Account"),
+        f("contactLabel", "text", "Bouton de contact", "Écrire à ProDigital"),
+      ]),
     ],
   },
   {
@@ -389,6 +475,7 @@ export const SITE_SETTINGS = {
         { label: "Nos expertises", to: "/expertises" },
         { label: "Formations", to: "/formations" },
         { label: "Nos logiciels", to: "/solutions" },
+        { label: "Tarifs", to: "/tarifs" },
         { label: "Contact", to: "/contact" },
       ], { itemFields: [f("label", "text", "Libellé", ""), f("to", "link", "Lien", "")] }),
       f("bottomText", "text", "Mention centrale", "Web · Conseil · Formations · Futurs logiciels"),
@@ -402,6 +489,12 @@ export const SITE_SETTINGS = {
       f("expertisesParent", "text", "Expertises (depuis une fiche)", "Expertises"),
       f("formations", "text", "Formations", "Formations"),
       f("solutions", "text", "Logiciels", "Nos logiciels"),
+      f("logiciels", "text", "Catalogue commercial", "Logiciels"),
+      f("tarifs", "text", "Tarifs", "Tarifs"),
+      f("comparer", "text", "Comparaison", "Comparer"),
+      f("demonstration", "text", "Démonstration", "Démonstration"),
+      f("essai", "text", "Essai", "Essai"),
+      f("souscrire", "text", "Souscription", "Souscription"),
       f("realisations", "text", "Réalisations", "Réalisations"),
       f("contact", "text", "Contact", "Contact"),
       f("privacy", "text", "Confidentialité", "Confidentialité"),

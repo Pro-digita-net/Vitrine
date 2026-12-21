@@ -15,6 +15,7 @@ import { publicEntries } from "./cms.js";
 import { publishedPaths, resetPublicRoutesCache } from "./public-routes.js";
 import { resetSiteContentCache } from "./site-content.js";
 import { assembleCatalog, mapEntry, mapFaqEntry, mapFormEntry, mapPageEntry } from "../../../shared/cmsCatalog.js";
+import { publicCommerceCatalog } from "./commerce-catalog.js";
 import { formations, products, services } from "../../../shared/data.js";
 
 const BUNDLE = process.env.SSR_BUNDLE || new URL("../ssr/entry-server.js", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1");
@@ -41,6 +42,7 @@ export async function publishedCatalogForRender() {
     of("pages", mapPageEntry), of("realisations", mapEntry), faqReady ? of("faq", mapFaqEntry) : { ok: true, items: [] },
   ]);
   const value = assembleCatalog({ saas, formations: f, forms, services: s, pages: pagesRows, realisations, faq }, { products, formations, services });
+  value.commerce = await publicCommerceCatalog();
   catalogCache = { at: Date.now(), value };
   return value;
 }

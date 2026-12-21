@@ -167,6 +167,7 @@ function CatalogList({ collection, cat }) {
         subtitle={cat.path ? `Création, ordre d’affichage, publication et contenu des ${cat.label.toLowerCase()} présentées sur le site (${cat.path}).` : "Questions et réponses affichées sous forme d’accordéon sur les pages et fiches choisies, dans l’ordre défini ici."}
         actions={canWrite && <Link className="a-btn a-btn-primary" to={`${baseOf(collection)}/${collection}/nouveau`}><Plus size={16} /> <span>Ajouter</span></Link>}
       />
+      {collection === "saas" && <Notice title="Catalogue commercial">Les offres, tarifs, essais et démonstrations proposés à la souscription viennent du catalogue public Core, géré dans Studio. Cette liste reste la présentation éditoriale des logiciels sur /solutions. La souscription se fait dans ProDigital Account.</Notice>}
       {!cat.section && <Tabs />}
       {error && <Notice tone="error" title="Liste indisponible">{error.message}</Notice>}
       {loading && !data && <Spinner />}
@@ -245,8 +246,8 @@ function CatalogList({ collection, cat }) {
 }
 
 /** Cibles d'affichage d'une question FAQ et liens vers les prestations : cases à cocher sur les contenus du site. */
-const TARGET_PAGES = [["page:accueil", "Accueil"], ["page:studio", "Le studio"], ["page:expertises", "Expertises"], ["page:formations", "Formations (catalogue)"], ["page:solutions", "Logiciels (catalogue)"], ["page:realisations", "Réalisations"], ["page:contact", "Contact"]];
-const TARGET_PATHS = { accueil: "/", studio: "/studio", expertises: "/expertises", formations: "/formations", solutions: "/solutions", realisations: "/realisations", contact: "/contact" };
+const TARGET_PAGES = [["page:accueil", "Accueil"], ["page:studio", "Le studio"], ["page:expertises", "Expertises"], ["page:formations", "Formations (catalogue)"], ["page:solutions", "Logiciels (catalogue)"], ["page:logiciels", "Logiciels (catalogue commercial)"], ["page:tarifs", "Tarifs"], ["page:comparer", "Comparer les offres"], ["page:demonstration", "Démonstrations"], ["page:essai", "Essais"], ["page:souscrire", "Souscription"], ["page:realisations", "Réalisations"], ["page:contact", "Contact"]];
+const TARGET_PATHS = { accueil: "/", studio: "/studio", expertises: "/expertises", formations: "/formations", solutions: "/solutions", logiciels: "/logiciels", tarifs: "/tarifs", comparer: "/comparer", demonstration: "/demonstration", essai: "/essai", souscrire: "/souscrire", realisations: "/realisations", contact: "/contact" };
 function targetPath(target) {
   if (!target) return null;
   const [kind, id] = target.split(":");

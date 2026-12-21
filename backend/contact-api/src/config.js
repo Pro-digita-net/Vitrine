@@ -66,6 +66,12 @@ export const config = {
 
   publicSiteUrl: text("PUBLIC_SITE_URL", "https://pro-digital.net").replace(/\/$/, ""),
 
+  // Catalogue commercial public Core (GET /api/v1/catalog). Lecture seule. Défaut : API publique Core.
+  coreApiUrl: text("CORE_API_URL", "https://api.pro-digital.net").replace(/\/$/, ""),
+  coreApiTimeoutMs: int("CORE_API_TIMEOUT_MS", 8000),
+  // Origine publique de ProDigital Account. Vide : la Vitrine n'envoie pas vers un hôte non configuré.
+  accountPublicUrl: text("ACCOUNT_PUBLIC_URL").replace(/\/$/, ""),
+
   cms: {
     // Organisation servie par ce backend (slug public, identique à VITE_CMS_ORG).
     organization: text("CMS_ORGANIZATION", "prodigital"),
@@ -160,6 +166,26 @@ export function invalidConfig() {
   }
   if (config.oidc.clientId && !/^[A-Za-z0-9._-]{1,100}$/.test(config.oidc.clientId)) problems.push("ADMIN_OIDC_CLIENT_ID invalide");
   if (!/^[a-z0-9][a-z0-9-]{1,62}$/.test(config.cms.organization)) problems.push("CMS_ORGANIZATION invalide");
+  if (config.coreApiUrl) {
+    try {
+      const u = new URL(config.coreApiUrl);
+      const local = u.protocol === "http:" && /^(localhost|127\.0\.0\.1)$/.test(u.hostname);
+      if (u.protocol !== "https:" && !local) problems.push("CORE_API_URL doit être en https (http seulement vers localhost)");
+      if (u.username || u.password || u.search) problems.push("CORE_API_URL ne doit contenir ni identifiants ni paramètres");
+    } catch {
+      problems.push("CORE_API_URL n'est pas une URL valide");
+    }
+  }
+  if (config.accountPublicUrl) {
+    try {
+      const u = new URL(config.accountPublicUrl);
+      const local = u.protocol === "http:" && /^(localhost|127\.0\.0\.1)$/.test(u.hostname);
+      if (u.protocol !== "https:" && !local) problems.push("ACCOUNT_PUBLIC_URL doit être en https (http seulement vers localhost)");
+      if (u.username || u.password || u.search || u.pathname !== "/") problems.push("ACCOUNT_PUBLIC_URL doit être une origine (schéma://hôte), sans chemin");
+    } catch {
+      problems.push("ACCOUNT_PUBLIC_URL n'est pas une URL valide");
+    }
+  }
   for (const origin of config.adminAllowedOrigins) {
     if (!/^https:\/\/[a-z0-9.-]+(:\d{1,5})?$/.test(origin) && !/^http:\/\/(127\.0\.0\.1|localhost)(:\d{1,5})?$/.test(origin)) {
       problems.push(`ADMIN_ALLOWED_ORIGINS : « ${origin} » n'est pas une origine https exacte`);

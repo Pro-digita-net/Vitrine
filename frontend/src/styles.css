@@ -3952,3 +3952,114 @@ legend.form-step-title + * {
 .faq-section .feature-list {
   align-self: start;
 }
+.commerce-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 22px;
+  margin-top: 28px;
+}
+.commerce-nav a {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  border-bottom: 1px solid transparent;
+}
+.commerce-nav a:hover,
+.commerce-nav a:focus-visible {
+  border-bottom-color: var(--ink);
+}
+.commerce-grid,
+.commerce-offers {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 28px;
+}
+.commerce-card,
+.commerce-offer {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 28px;
+  border: 1px solid var(--line);
+  background: #fff;
+  min-height: 100%;
+}
+.commerce-card h2,
+.commerce-offer h3 {
+  font-size: clamp(1.4rem, 2vw, 1.8rem);
+}
+.commerce-tagline {
+  font-family: Editorial, Georgia, serif;
+  font-style: italic;
+  font-size: 1.15rem;
+}
+.commerce-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 8px;
+}
+.commerce-price-list {
+  margin: 0;
+  padding-left: 1.1rem;
+}
+.commerce-table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  background: #fff;
+}
+.commerce-table {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 640px;
+}
+.commerce-table th,
+.commerce-table td {
+  text-align: left;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+.commerce-table th {
+  font-weight: 600;
+}
+.commerce-select {
+  display: grid;
+  gap: 8px;
+  max-width: 360px;
+  margin-bottom: 24px;
+}
+.commerce-select select {
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  background: #fff;
+}
+.commerce-recap {
+  display: grid;
+  gap: 8px;
+  margin: 24px 0;
+  padding: 20px 0;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+.commerce-inline-link {
+  margin-top: 18px;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+@media (max-width: 800px) {
+  .commerce-grid,
+  .commerce-offers {
+    grid-template-columns: 1fr;
+  }
+}

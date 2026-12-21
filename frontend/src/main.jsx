@@ -53,6 +53,7 @@ import { definitionFor, readContent, safeHref, SITE_PAGES } from "../../shared/s
 import { usePageMotion } from "./motion";
 import { updateMetadata } from "./seo.js";
 import ContactForm from "./ContactForm.jsx";
+import { CommerceCatalog, CommerceDetail, ComparePage, DemoPage, HomeCommerce, PricingPage, SubscribePage, TrialPage } from "./commerce.jsx";
 import "./styles.css";
 
 const icons = {
@@ -820,6 +821,7 @@ function Home() {
           </Button>
         </div>
       </section>}
+      <HomeCommerce />
       <FaqSection target="page:accueil" />
       <ContactBand />
     </>
@@ -828,7 +830,7 @@ function Home() {
 
 function Catalog() {
   const { products } = useCatalog();
-  const { heading, help, search } = usePage("solutions").sections;
+  const { heading, help, search, commerce: commerceLink } = usePage("solutions").sections;
   const [params, setParams] = useSearchParams();
   const query = params.get("q") || "";
   const category = params.get("categorie") || search.allLabel;
@@ -869,6 +871,7 @@ function Catalog() {
         <h1>{rich(heading.title)}</h1>
         <p>{rich(heading.text)}</p>
         <div className="catalog-notice"><span className="availability"><i />{heading.badge}</span><span>{heading.notice}</span></div>
+        {commerceLink?.visible !== false && commerceLink?.label && <p className="commerce-inline-link"><Link className="quiet-link" to={safeHref(commerceLink.to) || "/logiciels"}>{commerceLink.label} <Arrow /></Link></p>}
       </section>
       <section className="container catalog-content">
         <div className="catalog-controls">
@@ -1686,6 +1689,12 @@ const crumb = (key) => ({ crumb: key });
 export function seoOverride(pathname, catalog) {
   const path = pathname.replace(/\/$/, "") || "/";
   const page = SITE_PAGES.find((p) => p.path === path && !p.slug.endsWith("-detail"));
+  const logiciel = /^\/logiciels\/([^/]+)$/.exec(path);
+  if (logiciel) {
+    const item = (catalog.commerce?.products ?? []).find((p) => p.application === logiciel[1]);
+    if (!item) return {};
+    return { title: `${item.name} — Logiciel — ProDigital`, description: item.description || item.tagline || "", found: true };
+  }
   if (page && page.slug === "realisations") {
     // Page sans pré-rendu : indexable dès qu'au moins une réalisation est publiée.
     const c = readContent(definitionFor("realisations"), catalog.pages?.realisations);
@@ -1751,6 +1760,13 @@ export function Shell() {
           <Route path="/" element={<Home />} />
           <Route path="/solutions" element={<Catalog />} />
           <Route path="/solutions/:id" element={<ProductDetail />} />
+          <Route path="/logiciels" element={<CommerceCatalog />} />
+          <Route path="/logiciels/:application" element={<CommerceDetail />} />
+          <Route path="/tarifs" element={<PricingPage />} />
+          <Route path="/comparer" element={<ComparePage />} />
+          <Route path="/demonstration" element={<DemoPage />} />
+          <Route path="/essai" element={<TrialPage />} />
+          <Route path="/souscrire" element={<SubscribePage />} />
           <Route path="/formations" element={<FormationsCatalog />} />
           <Route path="/formations/:id" element={<FormationDetail />} />
           <Route path="/expertises" element={<ExpertiseIndex />} />

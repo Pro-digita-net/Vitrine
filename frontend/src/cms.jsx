@@ -5,6 +5,7 @@ import {
   services as staticServices,
 } from "../../shared/data.js";
 import { assembleCatalog, loadCatalog, mapEntry, mapFaqEntry, mapFormEntry, mapPageEntry, mediaUrl } from "../../shared/cmsCatalog.js";
+import { assembleCommerce, EMPTY_COMMERCE, normalizeCatalog } from "../../shared/commerceCatalog.js";
 import { definitionFor, readContent, SITE_SLUG } from "../../shared/siteContent.js";
 
 const STATIC = {
@@ -16,6 +17,7 @@ const STATIC = {
   realisations: [],
   faq: [],
   source: "static",
+  commerce: EMPTY_COMMERCE,
 };
 
 // Même origine par défaut : nginx (production) et Vite (développement) relaient /api vers le backend Vitrine.
@@ -31,8 +33,29 @@ export function cmsMediaUrl(id) {
   return mediaUrl(CMS_BASE, CMS_ORG, id);
 }
 
+export async function loadPublishedCommerce(signal) {
+  try {
+    const res = await fetch(`${CMS_BASE}/api/v1/public/catalog`, { signal, headers: { Accept: "application/json" } });
+    if (!res.ok) return { ...EMPTY_COMMERCE, reason: `http_${res.status}` };
+    const body = await res.json();
+    return assembleCommerce({
+      products: normalizeCatalog(body),
+      source: body.source || (Array.isArray(body.data) ? "core" : "unavailable"),
+      reason: body.reason || "",
+      accountUrl: body.account?.url || "",
+    });
+  } catch (error) {
+    if (error?.name === "AbortError") throw error;
+    return { ...EMPTY_COMMERCE, reason: "network" };
+  }
+}
+
 export async function loadPublishedCatalog(signal) {
-  return loadCatalog({ base: CMS_BASE, org: CMS_ORG, staticCatalog: STATIC, signal });
+  const [catalog, commerce] = await Promise.all([
+    loadCatalog({ base: CMS_BASE, org: CMS_ORG, staticCatalog: STATIC, signal }),
+    loadPublishedCommerce(signal),
+  ]);
+  return { ...catalog, commerce };
 }
 
 /** Brouillons de toutes les collections (administration, jeton requis), au format des contenus publiés. */
@@ -44,7 +67,7 @@ async function loadDraftCatalog(signal) {
   if (!res.ok) throw new Error(res.status === 401 ? "Session d’administration expirée : reconnectez-vous dans /admin." : `Aperçu indisponible (HTTP ${res.status}).`);
   const rows = (await res.json()).data ?? [];
   const of = (collection, map) => ({ ok: true, items: rows.filter((r) => r.collection === collection).map((r) => map({ id: r.id, slug: r.slug, content: r.draft }, { base: CMS_BASE, org: CMS_ORG })).filter(Boolean) });
-  return assembleCatalog({
+  const assembled = assembleCatalog({
     saas: of("saas", mapEntry),
     formations: of("formations", mapEntry),
     forms: of("forms", mapFormEntry),
@@ -53,6 +76,7 @@ async function loadDraftCatalog(signal) {
     realisations: of("realisations", mapEntry),
     faq: of("faq", mapFaqEntry),
   }, STATIC);
+  return { ...assembled, commerce: await loadPublishedCommerce(signal) };
 }
 
 const CatalogContext = createContext({ ...STATIC, preview: { active: false, error: "" } });
@@ -97,6 +121,11 @@ export function usePage(slug) {
 /** Paramètres généraux du site (coordonnées, navigation, pied de page, bandeau de contact). */
 export function useSite() {
   return usePage(SITE_SLUG);
+}
+
+/** Catalogue commercial public (Core), sans repli inventé. */
+export function useCommerce() {
+  return useCatalog().commerce ?? EMPTY_COMMERCE;
 }
 
 /** Adresse d'un visuel : média du CMS (identifiant) ou fichier du site (chemin). */

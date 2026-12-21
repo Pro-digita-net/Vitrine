@@ -54,6 +54,10 @@ services:
       SEO_AUDIT_BASE_URL: ${SEO_AUDIT_BASE_URL:-}
       SEO_AUDIT_ORIGINS: ${SEO_AUDIT_ORIGINS:-}
       SEO_AUDIT_MAX_PAGES: ${SEO_AUDIT_MAX_PAGES:-150}
+      # Catalogue commercial public Core (lecture seule) et origine de ProDigital Account (souscription).
+      CORE_API_URL: ${CORE_API_URL:-https://api.pro-digital.net}
+      CORE_API_TIMEOUT_MS: ${CORE_API_TIMEOUT_MS:-8000}
+      ACCOUNT_PUBLIC_URL: ${ACCOUNT_PUBLIC_URL:-}
     volumes:
       - media:/data/media
     read_only: true

@@ -21,7 +21,7 @@ try {
   const target=path==='/'?'dist/index.html':path==='/404'?'dist/404.html':'dist'+path+'.html';
   await mkdir(target.slice(0,target.lastIndexOf('/')),{recursive:true}); await writeFile(target,html);
  }
- await writeFile('dist/sitemap.xml','<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+Object.keys(pages).map(p=>'<url><loc>'+origin+p+'</loc></url>').join('')+'</urlset>');
+ await writeFile('dist/sitemap.xml','<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+Object.keys(pages).filter(p=>p!=='/souscrire').map(p=>'<url><loc>'+origin+p+'</loc></url>').join('')+'</urlset>');
  await writeFile('dist/robots.txt','User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /admin\nSitemap:'+origin+'/sitemap.xml\n');
  console.log('SEO : '+Object.keys(pages).length+' pages HTML, sitemap et robots générés.');
 } finally { await server.close(); }
