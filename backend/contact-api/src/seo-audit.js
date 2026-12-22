@@ -11,7 +11,7 @@
 import { createHash } from "node:crypto";
 import { config } from "./config.js";
 import { features, getPool } from "./db.js";
-import { HttpError, readJson } from "./http.js";
+import { HttpError, pagedQuery, readJson } from "./http.js";
 
 const UA = "ProDigital-SEO-Audit/1.0 (+audit interne du site)";
 const PENALTY = { critical: 20, warning: 6, info: 1 };
@@ -363,12 +363,14 @@ export async function startAudit(req, ctx) {
   return audit;
 }
 
-export async function listAudits() {
+export async function listAudits(url) {
   if (!(await features()).seo) return { available: false, data: [] };
   // Une analyse interrompue (redémarrage du service) est close comme échouée.
   if (!running) await getPool().query("UPDATE seo.audits SET status = 'failed', finished_at = clock_timestamp(), error = 'Analyse interrompue (redémarrage du service).' WHERE status = 'running'");
-  const { rows } = await getPool().query("SELECT id, started_at, finished_at, status, scope, target, base_url, actor, score, pages, counts, error FROM seo.audits ORDER BY started_at DESC LIMIT 100");
-  return { available: true, data: rows, base_urls: [config.seo.baseUrl, ...(process.env.SEO_AUDIT_ORIGINS ?? "").split(",").map((s) => s.trim()).filter(Boolean)] };
+  const { rows, page } = await pagedQuery(getPool(), url,
+    "SELECT id, started_at, finished_at, status, scope, target, base_url, actor, score, pages, counts, error FROM seo.audits ORDER BY started_at DESC, id DESC",
+    [], { fallback: 100, max: 100 });
+  return { available: true, data: rows, page, base_urls: [config.seo.baseUrl, ...(process.env.SEO_AUDIT_ORIGINS ?? "").split(",").map((s) => s.trim()).filter(Boolean)] };
 }
 
 export async function getAudit(id) {

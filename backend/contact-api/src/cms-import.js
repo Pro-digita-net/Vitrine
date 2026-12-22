@@ -104,15 +104,15 @@ async function copyEntry(client, row) {
   return current ? "updated" : "copied";
 }
 
-/** Rapprochement : totaux par collection et état des deux côtés, références orphelines. */
+/** Rapprochement : totaux par collection et état des deux côtés, références orphelines. Logiciels exclus, comme de la copie : Core en est la source. */
 export async function reconcile(source, org) {
   const totals = async (db, sql, params) => Object.fromEntries((await db.query(sql, params)).rows.map((r) => [`${r.collection}:${r.state}`, Number(r.n)]));
   const STATE = "CASE WHEN archived_at IS NOT NULL THEN 'archived' WHEN %P IS NOT NULL THEN 'published' ELSE 'draft' END";
   const core = await totals(source,
     `SELECT e.collection, ${STATE.replace("%P", "e.published")} AS state, count(*) AS n FROM cms.entries e
-       JOIN core.organizations o ON o.id = e.organization_id AND o.slug = $1 GROUP BY 1, 2`, [org]);
+       JOIN core.organizations o ON o.id = e.organization_id AND o.slug = $1 WHERE e.collection <> 'saas' GROUP BY 1, 2`, [org]);
   const vitrine = await totals(getPool(),
-    `SELECT collection, ${STATE.replace("%P", "published_revision_id")} AS state, count(*) AS n FROM cms.entries WHERE organization = $1 GROUP BY 1, 2`, [org]);
+    `SELECT collection, ${STATE.replace("%P", "published_revision_id")} AS state, count(*) AS n FROM cms.entries WHERE organization = $1 AND collection <> 'saas' GROUP BY 1, 2`, [org]);
   const keys = [...new Set([...Object.keys(core), ...Object.keys(vitrine)])].sort();
   const differences = keys.filter((k) => (core[k] ?? 0) !== (vitrine[k] ?? 0)).map((k) => ({ key: k, core: core[k] ?? 0, vitrine: vitrine[k] ?? 0 }));
 
