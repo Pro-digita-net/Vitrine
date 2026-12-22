@@ -6,7 +6,6 @@ Site vitrine de ProDigital (pro-digital.net), séparé en deux parties :
 |---|---|
 | [`frontend/`](frontend/) | Le site : application React 19 + Vite 7 servie en statique (pages HTML pré-rendues, navigation `BrowserRouter`), configuration Nginx et son `Dockerfile`. |
 | [`backend/contact-api/`](backend/contact-api/README.md) | API du formulaire de contact : enregistrement en base, notification e-mail, transmission à Genesis CRM, et son `Dockerfile`. |
-| [`backend/core-api/`](backend/core-api/README.md) | API ProDigital Core (référentiel multi-entreprises, IAM, workers) — déployée séparément, avec son propre `docker-compose.yml`. |
 | `backend/exports/`, `backend/scripts/` | Exports SQL du socle Core et scripts qui les génèrent (à lancer depuis `backend/`). |
 | [`shared/`](shared/) | Seul code commun : contenu du site (`data.js`) et définition du formulaire (`contactQuestions.js`), utilisés par le formulaire *et* par la validation de l'API. |
 
