@@ -1,5 +1,9 @@
 # Progression — ProDigital Vitrine
 
+## 22 décembre 2026 · Retrait de l'ancienne copie de Core
+
+`backend/core-api`, copie de Core V1, est supprimé avec l'accord du propriétaire. Aucun code, script, image ni workflow ne l'utilisait. Le dépôt `Pro-digita-net/Core` est la seule source de Core. L'historique Git garde la copie.
+
 ## 22 décembre 2026 · Listes complètes et première CI
 
 Les listes d'administration du backend étaient coupées sans le dire (100 à 1 000 lignes). Elles sont maintenant paginables et donnent le total exact ; la taille par défaut ne change pas. La lecture publique d'une collection n'est plus limitée à 500 fiches. Le rapprochement de la copie du CMS ignore les logiciels, comme la copie elle-même : il signalait de faux écarts. Le banc d'intégration n'interroge plus l'API publique réelle et couvre l'affichage des logiciels. Aucune migration, aucune variable nouvelle. Première CI : tests unitaires, intégration PostgreSQL, migration 004, construction du site, audit des dépendances.
