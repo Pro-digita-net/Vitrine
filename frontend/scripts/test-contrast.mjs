@@ -10,9 +10,15 @@ const origin = 'http://127.0.0.1:4188'
 const dist = resolve('dist')
 const wait = ms => new Promise(r => setTimeout(r, ms))
 const mime = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.ttf': 'font/ttf', '.otf': 'font/otf', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.jpg': 'image/jpeg' }
-const server = createServer((req, res) => {
+const packs = process.argv.includes('--packs')
+const server = createServer(async (req, res) => {
   const path = new URL(req.url, origin).pathname
   if (req.method !== 'GET') return res.writeHead(405).end()
+  if(packs && ['/api/v1/public/catalog','/api/v1/catalog/packs'].includes(path)){
+    const url = 'http://127.0.0.1:18090/api/v1/catalog'+(path.endsWith('/packs')?'/packs':'')
+    const body = await (await fetch(url,{redirect:'error'})).json()
+    return res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify({...body,source:'core',account:{url:'http://127.0.0.1:4187'}}))
+  }
   if (path === '/api/v1/admin/config') return res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ configured: false }))
   if (path.startsWith('/api/')) return res.writeHead(503, { 'Content-Type': 'application/json' }).end('{"error":{"code":"unavailable"}}')
   const file = resolve(dist, '.' + path)
@@ -81,6 +87,16 @@ try {
     console.log('PASS viewport',width)
   }
   await screenshot('vitrine-formations-mobile.png')
+  if(packs){
+    await send('Page.navigate',{url:origin+'/logiciels'})
+    await until(()=>evaluate("document.body.innerText.includes('Duo local')"))
+    assert.ok(await evaluate("!!document.querySelector('a[href=\"http://127.0.0.1:4187/packs?pack=duolab\"]')"))
+    await evaluate("document.querySelector('a[href*=\"/packs?pack=\"]').closest('article').scrollIntoView({block:'center'})")
+    await wait(500)
+    assert.ok(await evaluate("document.documentElement.scrollWidth <= 375"))
+    await screenshot('vitrine-packs.png')
+    console.log('PASS catalogue Core local et lien Account')
+  }
   assert.deepEqual(errors,[])
 } finally {
   ws?.close()

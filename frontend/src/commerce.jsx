@@ -125,6 +125,43 @@ function ProductCard({ product }) {
   );
 }
 
+function PublicPacks({ commerce }) {
+  const [packs, setPacks] = React.useState([]);
+  const base = (import.meta.env.VITE_PUBLIC_CORE_URL || "").trim();
+  React.useEffect(() => {
+    if (!base) return;
+    const controller = new AbortController();
+    let url;
+    try {
+      url = new URL("/api/v1/catalog/packs", base);
+      if (url.protocol !== "https:" && !["localhost", "127.0.0.1"].includes(url.hostname)) throw Error();
+    } catch { setPacks(null); return; }
+    fetch(url, { credentials: "omit", signal: controller.signal, redirect: "error" })
+      .then(async res => {
+        if (!res.ok) throw Error();
+        const { data } = await res.json();
+        if (!Array.isArray(data)) throw Error();
+        setPacks(data);
+      })
+      .catch(() => { if (!controller.signal.aborted) setPacks(null); });
+    return () => controller.abort();
+  }, [base]);
+  const visible = new Set(commerce.products.map(p => p.application));
+  const rows = packs?.filter(p => p.software?.length && p.software.every(s => visible.has(s.application)));
+  if (!base || !visible.size || rows?.length === 0) return null;
+  return <section className="container catalog-content">
+    <h2>Packs de logiciels</h2>
+    {!rows ? <p>Les packs sont temporairement indisponibles.</p> :
+      <div className="commerce-grid">{rows.map(pack => <article key={pack.code} className="commerce-card">
+        <h3>{pack.name}</h3>
+        <p>{pack.description}</p>
+        {pack.software.map(s => <p key={s.application}>{s.name} · {s.plan_name}{!s.required && " (en option)"}</p>)}
+        {pack.prices.filter(p => !p.application).map(p => <strong key={p.interval+p.currency}>{formatPrice(p)}</strong>)}
+        {commerce.account.ready && <Button to={commerce.account.url+"/packs?pack="+encodeURIComponent(pack.code)}>Configurer dans Account</Button>}
+      </article>)}</div>}
+  </section>;
+}
+
 export function CommerceCatalog() {
   const commerce = useCommerce();
   const { heading, empty } = usePage("logiciels").sections;
@@ -146,6 +183,7 @@ export function CommerceCatalog() {
           <CatalogState commerce={commerce} empty={empty} />
         )}
       </section>
+      <PublicPacks commerce={commerce} />
       <ContactBand />
     </>
   );
