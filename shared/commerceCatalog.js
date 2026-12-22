@@ -145,10 +145,15 @@ export function formatMoney(cents, currency = "EUR") {
   }
 }
 
+/** Paliers : le montant de base ne s'applique pas, il ne doit jamais servir de prix d'appel. */
+const tiered = (price) => price.billing_model !== "free" && list(price.tiers).length > 0;
+const flatPriced = (price) => price.billing_model !== "custom" && Number.isFinite(price.amount_cents) && !tiered(price);
+
 /** Libellé d'un tarif publié. Jamais de montant de remplacement. */
 export function formatPrice(price) {
   if (!price) return "Tarif non publié";
   if (price.billing_model === "custom" || price.amount_cents === null) return "Sur devis";
+  if (tiered(price)) return "Tarif par paliers";
   if (price.billing_model === "free" || price.amount_cents === 0) return "Gratuit";
   const money = formatMoney(price.amount_cents, price.currency);
   if (!money) return "Tarif non publié";
@@ -162,9 +167,9 @@ export function offerPriceLabel(offer) {
   const prices = offer?.prices ?? [];
   if (!prices.length) return "Tarif non publié";
   if (prices.every((p) => p.billing_model === "custom" || p.amount_cents === null)) return "Sur devis";
-  if (prices.every((p) => p.billing_model === "free" || p.amount_cents === 0)) return "Gratuit";
-  const priced = prices.filter((p) => Number.isFinite(p.amount_cents));
-  if (!priced.length) return "Tarif non publié";
+  if (prices.every((p) => !tiered(p) && (p.billing_model === "free" || p.amount_cents === 0))) return "Gratuit";
+  const priced = prices.filter(flatPriced);
+  if (!priced.length) return prices.some(tiered) ? "Tarif par paliers" : "Tarif non publié";
   const lowest = priced.reduce((a, b) => (a.amount_cents <= b.amount_cents ? a : b));
   const label = formatPrice(lowest);
   return priced.length > 1 ? `À partir de ${label}` : label;
@@ -176,7 +181,7 @@ export function productPriceLabel(product) {
   const labels = offers.map(offerPriceLabel);
   if (labels.every((l) => l === "Tarif non publié")) return "Tarif non publié";
   if (labels.every((l) => l === "Sur devis")) return "Sur devis";
-  const priced = offers.flatMap((o) => o.prices.filter((p) => Number.isFinite(p.amount_cents)));
+  const priced = offers.flatMap((o) => o.prices.filter(flatPriced));
   if (!priced.length) return labels[0];
   const lowest = priced.reduce((a, b) => (a.amount_cents <= b.amount_cents ? a : b));
   return `À partir de ${formatPrice(lowest)}`;
