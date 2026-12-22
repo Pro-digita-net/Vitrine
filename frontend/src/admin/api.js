@@ -1,3 +1,4 @@
+import { completeList } from "./pages-api.js";
 // Client de l'API d'administration du backend Vitrine (même origine) : jeton OIDC, renouvellement, messages d'erreur.
 import { accessToken, AuthError } from "./auth.js";
 
@@ -19,7 +20,15 @@ const MESSAGES = {
  * Appel authentifié. `body` objet → JSON ; Blob/ArrayBuffer → octets bruts.
  * @returns {Promise<{ data: any, etag: string|null, status: number }>}
  */
-export async function api(path, { method = "GET", body, headers = {}, ifMatch, raw = false } = {}) {
+export function api(path, options = {}) {
+  const list = /^\/api\/v1\/admin\/(cms\/(entries|entries\/[^/]+\/revisions|audit|files)|requests\/(events|transmissions)|seo\/audits)$/;
+  if ((!options.method || options.method === "GET") && list.test(path.split("?")[0]) && !/[?&]offset=/.test(path)) {
+    return completeList(path, url => request(url, options));
+  }
+  return request(path, options);
+}
+
+async function request(path, { method = "GET", body, headers = {}, ifMatch, raw = false } = {}) {
   const send = async (force) => {
     const token = await accessToken(force);
     const h = { Accept: "application/json", Authorization: `Bearer ${token}`, ...headers };

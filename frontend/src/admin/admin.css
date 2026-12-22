@@ -40,8 +40,9 @@ code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-siz
 .a-brand { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; color: inherit; }
 .a-brand img { width: 30px; height: 30px; }
 .a-brand span { display: flex; flex-direction: column; font-weight: 600; font-size: 17px; letter-spacing: -0.02em; line-height: 1.15; }
-.a-brand small { font-weight: 400; font-size: 12px; color: #8fa0ac; letter-spacing: 0; }
+.a-brand small { font-weight: 400; font-size: 12px; color: var(--muted); letter-spacing: 0; }
 .a-sidebar .a-brand { color: var(--paper); }
+.a-sidebar .a-brand small, .a-topbar .a-brand small { color: #c7d2d8; }
 .a-sidebar nav { display: flex; flex-direction: column; gap: 2px; }
 .a-nav-link { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 8px; text-decoration: none; color: #c7d2d8; font-size: 14px; transition: background 0.15s, color 0.15s; }
 .a-nav-link:hover { background: var(--navy-2); color: #fff; }
