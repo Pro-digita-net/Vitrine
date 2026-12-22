@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useEffect, useMemo, useState } from "react";
+import { completeList } from "./admin/pages-api.js";
 import {
   products as staticProducts,
   formations as staticFormations,
@@ -63,13 +64,16 @@ async function loadDraftCatalog(signal) {
   let session = null;
   try { session = JSON.parse(sessionStorage.getItem(ADMIN_SESSION_KEY) ?? "null"); } catch { session = null; }
   if (!session?.access) throw new Error("Session d’administration absente : ouvrez l’aperçu depuis /admin.");
-  const res = await fetch(`${CMS_BASE}/api/v1/admin/cms/entries`, { signal, headers: { Authorization: `Bearer ${session.access}`, Accept: "application/json" } });
-  if (!res.ok) throw new Error(res.status === 401 ? "Session d’administration expirée : reconnectez-vous dans /admin." : `Aperçu indisponible (HTTP ${res.status}).`);
-  const rows = (await res.json()).data ?? [];
+  const load = async path => {
+    const res = await fetch(CMS_BASE + path, { signal, headers: { Authorization: `Bearer ${session.access}`, Accept: "application/json" } });
+    if (!res.ok) throw new Error(res.status === 401 ? "Session d’administration expirée : reconnectez-vous dans /admin." : `Aperçu indisponible (HTTP ${res.status}).`);
+    return res.json();
+  };
+  const { data: rows } = await completeList("/api/v1/admin/cms/entries", load);
   const of = (collection, map) => ({ ok: true, items: rows.filter((r) => r.collection === collection).map((r) => map({ id: r.id, slug: r.slug, content: r.draft }, { base: CMS_BASE, org: CMS_ORG })).filter(Boolean) });
-  const registry = await fetch(CMS_BASE + "/api/v1/admin/cms/entries?collection=saas", { signal, headers: { Authorization: "Bearer " + session.access } });
-  const software = registry.ok ? (await registry.json()).data.filter(r => r.application).map(r =>
-    mapEntry({ slug: r.slug, content: { ...r.draft, id: r.slug, name: r.application.name, application: r.application.code } }, { base: CMS_BASE, org: CMS_ORG })) : [];
+  const registry = await completeList("/api/v1/admin/cms/entries?collection=saas", load);
+  const software = registry.data.filter(r => r.application).map(r =>
+    mapEntry({ slug: r.slug, content: { ...r.draft, id: r.slug, name: r.application.name, application: r.application.code } }, { base: CMS_BASE, org: CMS_ORG }));
   const assembled = assembleCatalog({
     saas: { ok: true, items: software },
     formations: of("formations", mapEntry),

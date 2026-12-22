@@ -78,7 +78,7 @@ Valeurs par défaut correctes en production : `WORKER_ENABLED=true`, `ANALYTICS_
 Ne **jamais** mettre `WORKER_ENABLED=false` ni `ANALYTICS_COLLECT=false` sur l'app 12.
 
 **App 20 (frontend)** — variables de build : `VITE_CMS_URL` **vide** (même origine ; aujourd'hui `https://pro-digital.net`,
-qui pointe encore vers l'app 7), `VITE_CMS_ORG=prodigital`. `PD_PROXY_NETWORK` inchangé (`coolify`).
+qui pointe encore vers l'app 7), `VITE_CMS_ORG=prodigital`, `VITE_PUBLIC_CORE_URL=https://api.pro-digital.net` (section Packs ; ajouter `https://pro-digital.net` à `CORS_ALLOWED_ORIGINS` de Core API). `PD_PROXY_NETWORK` inchangé (`coolify`).
 
 ## 3. Ordre de déploiement
 
