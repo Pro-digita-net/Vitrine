@@ -1,5 +1,9 @@
 # Progression — ProDigital Vitrine
 
+## 22 décembre 2026 · Listes complètes et première CI
+
+Les listes d'administration du backend étaient coupées sans le dire (100 à 1 000 lignes). Elles sont maintenant paginables et donnent le total exact ; la taille par défaut ne change pas. La lecture publique d'une collection n'est plus limitée à 500 fiches. Le rapprochement de la copie du CMS ignore les logiciels, comme la copie elle-même : il signalait de faux écarts. Le banc d'intégration n'interroge plus l'API publique réelle et couvre l'affichage des logiciels. Aucune migration, aucune variable nouvelle. Première CI : tests unitaires, intégration PostgreSQL, migration 004, construction du site, audit des dépendances.
+
 ## 21 décembre 2026 · Catalogue Core 038 et CMS Vitrine 005
 
 GET /commerce/catalog?state=all remplace les empreintes locales. La clé viewer est limitée à catalog.read. GET /catalog fournit les prix et le signal subscribable. Le registre Core alimente Logiciels, y compris les logiciels sans fiche. La première sauvegarde rattache le contenu au code de l’application. La présentation, les révisions, la FAQ et les médias restent dans Vitrine. La publication publique nécessite également la présence dans le catalogue commercial et un cycle non archivé. Le site ne propose plus les six exemples statiques. Les procédures antérieures décrivant leur reprise ou leur affichage sont historiques.

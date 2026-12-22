@@ -64,3 +64,27 @@ export const correlationOf = (req) => {
 };
 
 export const isUuid = (value) => typeof value === "string" && UUID_RE.test(value);
+
+/** Paramètre entier borné ; 400 si la valeur est illisible ou hors bornes. */
+export function intParam(url, name, fallback, max) {
+  const raw = url.searchParams.get(name);
+  if (raw === null || raw === "") return fallback;
+  const n = Number(raw);
+  if (!Number.isInteger(n) || n < 0 || n > max) throw new HttpError(400, name, `Paramètre ${name} : entier de 0 à ${max}.`);
+  return n;
+}
+
+/**
+ * Liste paginée : `limit` et `offset` facultatifs, bloc `page` avec le total exact, pour qu'une liste coupée se voie.
+ * `query` doit avoir un tri complet (sans égalité possible) et ne contenir ni LIMIT ni OFFSET.
+ */
+export async function pagedQuery(pool, url, query, params, { fallback, max }) {
+  const limit = Math.max(1, intParam(url, "limit", fallback, max));
+  const offset = intParam(url, "offset", 0, 1_000_000);
+  const [{ rows }, count] = await Promise.all([
+    pool.query(`${query} LIMIT $${params.length + 1} OFFSET $${params.length + 2}`, [...params, limit, offset]),
+    pool.query(`SELECT count(*)::int AS total FROM (${query}) counted`, params),
+  ]);
+  const total = count.rows[0].total;
+  return { rows, page: { limit, offset, has_more: offset + rows.length < total, total } };
+}

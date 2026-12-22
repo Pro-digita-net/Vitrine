@@ -116,6 +116,9 @@ En local avec le site : `node test/e2e.mjs --serve`, puis dans `frontend/` `API_
 | `/{id}/publish`, `/unpublish`, `/revisions`, `/revisions/{rev}/restore` | `cms.publish` |
 | `/{id}/archive`, `/unarchive`, `/entries/reorder`, `POST /files`, `/files/{id}/content`, `/audit` | `cms.write` / `cms.read` |
 
+Les listes d'administration (`entries`, `revisions`, `files`, `audit`, `seo/audits`, `requests/transmissions`, `requests/events`)
+acceptent `limit` et `offset` et renvoient `page: { limit, offset, has_more, total }`. Sans paramètre, la taille reste celle d'avant.
+
 Toute modification exige `If-Match` (version lue, 428 sinon, 412 si dépassée). Publier crée une révision immuable ;
 restaurer crée une nouvelle révision. Un média cité par une entrée n'est ni dépublié ni archivé (409).
 Fichiers : type réel contrôlé (PNG, JPEG, GIF, WebP, AVIF, PDF ; SVG refusé), stockés par SHA-256 dans `MEDIA_DIR`.

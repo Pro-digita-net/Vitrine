@@ -157,6 +157,25 @@ async function main() {
   mkdirSync(path.join(coreFiles, CORE_ORG), { recursive: true });
 
   const atlasUrl = await listen(fakeAtlas);
+  // Faux Core (catalogue public et registre 038) : le banc ne touche jamais l'API publique réelle.
+  const software = { state: "on_sale", down: false };
+  const coreKey = randomBytes(12).toString("hex");
+  const coreUrl = await listen((req, res) => {
+    const reply = (status, data) => { res.writeHead(status, { "content-type": "application/json" }); res.end(JSON.stringify({ data })); };
+    if (software.down) return reply(503, null);
+    if (req.url === "/api/v1/catalog") {
+      return reply(200, [{ application: "logiciel-t", name: "Logiciel T", subscribable: true,
+        offers: [{ code: "base", name: "Base", version: 1, prices: [{ amount_cents: 1000, currency: "EUR", interval: "month", billing_model: "flat" }] }] }]);
+    }
+    if (req.headers.authorization !== `Bearer ${coreKey}`) return reply(401, null);
+    if (req.url === "/api/v1/me") return reply(200, { organization_id: CORE_ORG, token_kind: "api_key", permissions: ["catalog.read"] });
+    if (req.url === "/api/v1/commerce/catalog?state=all") {
+      return reply(200, [
+        { code: "logiciel-t", name: "Logiciel T", lifecycle: "operational", active: true, requires_subscription: true, state: software.state, public: software.state === "on_sale" },
+        { code: "logiciel-u", name: "Logiciel U", lifecycle: "development", active: true, requires_subscription: true, state: "preparation", public: false }]);
+    }
+    return reply(404, null);
+  });
   const jwksUrl = await listen((req, res) => { res.writeHead(200, { "content-type": "application/json" }); res.end(JSON.stringify({ keys: [{ ...rsa.publicKey.export({ format: "jwk" }), kid: "it", use: "sig", alg: "RS256" }] })); });
   ISSUER = `${jwksUrl}/realms/prodigital`;
   await new Promise((r) => smtp.listen(0, "127.0.0.1", r));
@@ -168,6 +187,7 @@ async function main() {
     SMTP_FROM: "contact@pro-digital.net", CONTACT_NOTIFY_TO: "equipe@pro-digital.test", WORKER_POLL_MS: "3600000",
     WORKER_BACKOFF_SECONDS: "1,1,1,1,1", WORKER_JITTER: "0", ALLOWED_ORIGINS: "https://pro-digital.net",
     ADMIN_OIDC_ISSUER: ISSUER, ADMIN_OIDC_AUDIENCE: "vitrine-admin", ADMIN_OIDC_JWKS_URL: jwksUrl, CMS_ORGANIZATION: "prodigital",
+    CORE_API_URL: coreUrl, CORE_REGISTRY_TOKEN: coreKey, CORE_ORGANIZATION_ID: CORE_ORG,
     MEDIA_DIR: path.join(work, "media"), CORE_DATABASE_URL: dbUrl("core_reader", pw.owner, "core_src"), CORE_FILES_DIR: coreFiles,
   });
   const { createApp } = await import("../src/app.js");
@@ -316,7 +336,7 @@ async function main() {
   await assert.rejects(runImport({ batch: 2, log }), /absent du volume Core/);
   const interrupted = (await sql(OWNER, "SELECT * FROM cms.import_runs ORDER BY started_at DESC LIMIT 1")).rows[0];
   assert.equal(interrupted.finished_at, null);
-  assert.equal(interrupted.copied, 4, "deux lots validés avant la panne");
+  assert.equal(interrupted.copied, 2, "un lot validé avant la panne (logiciels exclus : Core en est la source)");
   writeFileSync(path.join(coreFiles, CORE_ORG, FILE_ID), PNG);
   const manifestFile = path.join(work, "manifest.json");
   const report = await runImport({ batch: 2, resume: true, manifest: manifestFile, log });
@@ -328,14 +348,14 @@ async function main() {
   assert.equal(manifest.files[0].sha256, createHash("sha256").update(PNG).digest("hex"));
   assert.equal(manifest.files[0].verified, true);
   const copiedIds = (await sql(OWNER, "SELECT id::text FROM cms.entries ORDER BY id")).rows.map((r) => r.id);
-  assert.deepEqual(copiedIds.sort(), [ids.formA, ids.formB, ids.saasS, ids.saasT, ids.media, ids.form].sort(), "UUID d'origine conservés, autre tenant exclu");
-  ok("panne au 3e lot puis reprise au marqueur ; 6 entrées, UUID d'origine, autre organisation exclue ; totaux identiques, 0 orphelin ; manifeste SHA-256 vérifié");
+  assert.deepEqual(copiedIds.sort(), [ids.formA, ids.formB, ids.media, ids.form].sort(), "UUID d'origine conservés, logiciels et autre tenant exclus");
+  ok("panne au 2e lot puis reprise au marqueur ; 4 entrées, UUID d'origine, logiciels et autre organisation exclus ; totaux identiques, 0 orphelin ; manifeste SHA-256 vérifié");
   const rerun = await runImport({ batch: 50, log });
-  assert.equal(rerun.skipped, 6);
+  assert.equal(rerun.skipped, 4);
   await sql(ADMIN("core_src"), "UPDATE cms.entries SET published = published || '{\"price\": \"590 €\"}', published_at = now() WHERE id = $1", [ids.formA]);
   const delta = await runImport({ batch: 50, log });
   assert.equal(delta.updated, 1);
-  assert.equal(delta.skipped, 5);
+  assert.equal(delta.skipped, 3);
   ok("nouvelle copie : tout ignoré ; copie du delta : seule l'entrée modifiée dans Core est mise à jour (nouvelle révision)");
 
   step("Lecture publique : publié uniquement, contrat Core inchangé");
@@ -345,7 +365,7 @@ async function main() {
   assert.equal(formations[0].content.name, "Formation A", "version publiée, pas le brouillon");
   assert.equal(formations[0].content.price, "590 €");
   assert.deepEqual(Object.keys(formations[0]).sort(), ["content", "id", "published_at", "slug", "sort_order"]);
-  assert.deepEqual((await pub("saas")).map((s) => s.slug), ["logiciel-t"], "archivé absent");
+  assert.deepEqual(await pub("saas"), [], "logiciels : aucune fiche copiée depuis Core");
   assert.deepEqual(await pub("formations", "autre"), []);
   const mediaRes = await fetch(`${API}/api/v1/public/cms/prodigital/media/${ids.media}`);
   assert.equal(mediaRes.status, 200);
@@ -359,7 +379,7 @@ async function main() {
   assert.equal(catalog.source, "cms");
   assert.equal(catalog.formations[0].name, "Formation A");
   assert.ok(String(catalog.formations[0].image).includes(`/media/${ids.media}`));
-  ok("formations/saas : publié non archivé seulement ; média publié servi (ETag = SHA-256, 304) ; le site lit ce backend sans modification (cmsCatalog)");
+  ok("formations : publié seulement, logiciels jamais copiés ; média publié servi (ETag = SHA-256, 304) ; le site lit ce backend sans modification (cmsCatalog)");
 
   step("Administration : IAM, tenant, permissions, If-Match, publication, restauration");
   const admin = (method, p, { roles = ["cms.read"], body, headers = {}, claims } = {}) => fetch(`${API}/api/v1/admin/cms${p}`, {
@@ -467,6 +487,56 @@ async function main() {
   assert.deepEqual(retried.data.requeued, [], "rien à relancer : tout est livré");
   assert.equal((await reqs("DELETE", `/${id}`, ["requests.read", "requests.retry"])).status, 405);
   ok("demandes : lecture paginée et détail (opérations, reçus, historique) sous requests.read ; relance sous requests.retry ; aucune suppression");
+
+  // Logiciels : fiche rattachée au registre Core, publique seulement si Core la met en vente.
+  const sheet = (slug, code) => admin("POST", "/entries", { roles: W, body: { collection: "saas", slug, core_application_code: code, draft: { description: "Présentation", price: "1 €" } } });
+  assert.equal((await sheet("inconnu", "inconnu")).status, 422);
+  for (const code of ["logiciel-t", "logiciel-u"]) {
+    const made = await sheet(code, code);
+    assert.equal(made.status, 201);
+    const { data } = await made.json();
+    assert.equal((await admin("POST", `/entries/${data.id}/publish`, { roles: P, headers: { "if-match": made.headers.get("etag") } })).status, 200);
+  }
+  const sold = await pub("saas");
+  assert.deepEqual(sold.map((s) => s.slug), ["logiciel-t"], "logiciel en préparation absent");
+  assert.equal(sold[0].content.available, true);
+  assert.ok(!("price" in sold[0].content), "le prix vient de Core, jamais de la fiche");
+  software.state = "unpublished";
+  assert.deepEqual(await pub("saas"), [], "retiré de la vente dans Core : absent aussitôt");
+  software.state = "on_sale";
+  software.down = true;
+  assert.deepEqual(await pub("saas"), [], "Core indisponible : aucune offre inventée");
+  assert.equal((await sheet("logiciel-v", "logiciel-t")).status, 503);
+  software.down = false;
+  assert.equal((await pub("saas")).length, 1);
+  ok("logiciels : code vérifié dans Core, en vente seulement, prix de Core, retrait immédiat, panne sans offre inventée");
+
+  // Aucune liste d'administration n'est coupée en silence : `page` donne le total et permet de lire la suite.
+  const walk = async (get, p, size) => {
+    const seen = [];
+    let total;
+    for (let offset = 0; ; offset += size) {
+      const body = await (await get("GET", `${p}${p.includes("?") ? "&" : "?"}limit=${size}&offset=${offset}`)).json();
+      assert.ok(body.data.length <= size, p);
+      assert.equal(body.page.has_more, offset + body.data.length < body.page.total, p);
+      seen.push(...body.data.map((row) => JSON.stringify(row)));
+      total = body.page.total;
+      if (!body.page.has_more) break;
+    }
+    assert.equal(seen.length, total, `${p} : tout est lu`);
+    assert.equal(new Set(seen).size, total, `${p} : sans doublon`);
+    assert.equal((await get("GET", `${p}${p.includes("?") ? "&" : "?"}limit=abc`)).status, 400, p);
+    return total;
+  };
+  assert.ok(await walk(admin, "/entries?include_archived=1", 2) > 2);
+  assert.equal(await walk(admin, `/entries/${c.id}/revisions`, 2), 3);
+  assert.ok(await walk(admin, `/audit?entry_id=${c.id}`, 4) > 4);
+  assert.ok(await walk(admin, "/files", 1) >= 1);
+  assert.ok(await walk(reqs, "/transmissions?status=succeeded", 1) > 1);
+  assert.ok(await walk(reqs, "/events", 50) > 3);
+  const whole = await (await admin("GET", "/entries?include_archived=1")).json();
+  assert.equal(whole.data.length, whole.page.total, "sans paramètre : réponse inchangée, total en plus");
+  ok("listes d'administration (entrées, révisions, journal, fichiers, transmissions) : pagination complète, total exact, sans doublon");
 
   step("Santé");
   assert.equal((await fetch(`${API}/api/health`)).status, 200);

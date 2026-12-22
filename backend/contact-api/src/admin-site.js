@@ -65,7 +65,7 @@ export async function overview(ctx) {
 /** @returns {Promise<boolean>} true si la route a été traitée. */
 const ROUTES = [
   ["GET", /^\/analytics$/, "cms.read", async ({ url }) => ({ data: await analyticsReport(url) })],
-  ["GET", /^\/seo\/audits$/, "cms.read", async () => listAudits()],
+  ["GET", /^\/seo\/audits$/, "cms.read", async ({ url }) => listAudits(url)],
   ["POST", /^\/seo\/audits$/, "cms.write", async ({ req, ctx }) => ({ status: 202, body: { data: await startAudit(req, ctx) } })],
   ["GET", /^\/seo\/audits\/([0-9a-f-]{36})$/, "cms.read", async ({ params }) => ({ data: await getAudit(params[0]) })],
   ["GET", /^\/actors$/, "cms.read", async () => {

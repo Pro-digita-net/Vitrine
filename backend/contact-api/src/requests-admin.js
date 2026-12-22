@@ -11,20 +11,12 @@
 import { atlasConfigured } from "./config.js";
 import { getPool } from "./db.js";
 import { authenticate, requirePermission } from "./auth.js";
-import { HttpError, correlationOf, isUuid, send } from "./http.js";
+import { HttpError, correlationOf, intParam, isUuid, pagedQuery, send } from "./http.js";
 import { events, operationStatus, requeue } from "./store.js";
 import { ADMIN_HEADERS } from "./cms.js";
 
 const PREFIX = "/api/v1/admin/requests";
 const COLUMNS = "s.id, s.created_at, s.given_name, s.family_name, s.email, s.company, s.subject, s.subject_group";
-
-const intParam = (url, name, fallback, max) => {
-  const raw = url.searchParams.get(name);
-  if (raw === null || raw === "") return fallback;
-  const n = Number(raw);
-  if (!Number.isInteger(n) || n < 0 || n > max) throw new HttpError(400, name, `Paramètre ${name} : entier de 0 à ${max}.`);
-  return n;
-};
 
 // Filtre « état de transmission vers Atlas » (opération atlas de la demande).
 const ATLAS_STATES = {
@@ -91,27 +83,26 @@ export async function transmissions(url) {
   if (!statuses) throw new HttpError(400, "status", "Paramètre status inconnu.");
   const [summary, ops] = await Promise.all([
     getPool().query("SELECT kind, status, count(*)::int AS n, max(updated_at) AS last_at FROM site.contact_operations GROUP BY kind, status ORDER BY kind, status").then((r) => r.rows),
-    getPool().query(
+    pagedQuery(getPool(), url,
       `SELECT o.submission_id, o.kind, o.status, o.attempts, o.last_error, o.last_error_code, o.next_attempt_at, o.updated_at, o.external_id,
               s.created_at, s.given_name, s.family_name, s.subject
          FROM site.contact_operations o JOIN site.contact_submissions s ON s.id = o.submission_id
-        WHERE o.status = ANY($1) ORDER BY o.updated_at DESC LIMIT 100`,
-      [statuses],
-    ).then((r) => r.rows),
+        WHERE o.status = ANY($1) ORDER BY o.updated_at DESC, o.submission_id, o.kind`,
+      [statuses], { fallback: 100, max: 300 },
+    ),
   ]);
-  return { data: ops, summary, atlas: { configured: atlasConfigured() } };
+  return { data: ops.rows, page: ops.page, summary, atlas: { configured: atlasConfigured() } };
 }
 
 /** Historique global des transmissions (derniers évènements de la file). */
 export async function transmissionEvents(url) {
-  const limit = Math.max(1, intParam(url, "limit", 100, 300));
-  const { rows } = await getPool().query(
+  const { rows, page } = await pagedQuery(getPool(), url,
     `SELECT e.at, e.kind, e.event, e.detail, e.submission_id, s.given_name, s.family_name, s.subject
        FROM site.contact_events e JOIN site.contact_submissions s ON s.id = e.submission_id
-      ORDER BY e.at DESC, e.id DESC LIMIT $1`,
-    [limit],
+      ORDER BY e.at DESC, e.id DESC`,
+    [], { fallback: 100, max: 300 },
   );
-  return { data: rows };
+  return { data: rows, page };
 }
 
 /** @returns {Promise<boolean>} true si la route a été traitée. */

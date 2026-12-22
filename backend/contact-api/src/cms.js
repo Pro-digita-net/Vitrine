@@ -12,7 +12,7 @@ import { createHash } from "node:crypto";
 import { config } from "./config.js";
 import { features, getPool, withTransaction } from "./db.js";
 import { authenticate, requirePermission } from "./auth.js";
-import { HttpError, correlationOf, isUuid, readJson, readRaw, send } from "./http.js";
+import { HttpError, correlationOf, isUuid, pagedQuery, readJson, readRaw, send } from "./http.js";
 import { openStored, sniffType, storeBytes } from "./media.js";
 
 export const COLLECTIONS = ["pages", "realisations", "services", "saas", "formations", "forms", "media", "faq"];
@@ -39,7 +39,7 @@ export async function publicEntries(org, collection) {
     `SELECT e.id, e.slug, e.sort_order, r.content, e.published_at
        FROM cms.entries e JOIN cms.revisions r ON r.id = e.published_revision_id
       WHERE e.organization = $1 AND e.collection = $2 AND e.archived_at IS NULL
-      ORDER BY e.sort_order, e.slug LIMIT 500`,
+      ORDER BY e.sort_order, e.slug`,
     [org, collection],
   );
   return rows;
@@ -208,17 +208,17 @@ const ADMIN_ROUTES = [
     const collection = url.searchParams.get("collection");
     if (collection && !COLLECTIONS.includes(collection)) throw new HttpError(400, "collection", "Collection inconnue.");
     const archived = url.searchParams.get("include_archived") === "1";
-    const { rows } = await getPool().query(
+    const { rows, page } = await pagedQuery(getPool(), url,
       `SELECT ${ENTRY} FROM cms.entries e LEFT JOIN cms.revisions r ON r.id = e.published_revision_id
         WHERE e.organization = $1 AND ($2::text IS NULL OR e.collection = $2) AND ($3 OR e.archived_at IS NULL)
-        ORDER BY e.collection, e.sort_order, e.slug LIMIT 1000`,
-      [config.cms.organization, collection, archived],
+        ORDER BY e.collection, e.sort_order, e.slug, e.id`,
+      [config.cms.organization, collection, archived], { fallback: 1000, max: 1000 },
     );
     if (collection === "saas") {
       const applications = await adminSoftware(); // Réservé aux sessions CMS autorisées.
-      return { data: rows.map(row => ({ ...row, application: applications.find(a => a.code === row.core_application_code) })), applications };
+      return { data: rows.map(row => ({ ...row, application: applications.find(a => a.code === row.core_application_code) })), page, applications };
     }
-    return { data: rows };
+    return { data: rows, page };
   }],
   ["POST", /^\/entries$/, async ({ ctx, req }) => {
     requirePermission(ctx, "cms.read", "cms.write");
@@ -357,14 +357,14 @@ const ADMIN_ROUTES = [
     });
     return { body: { data: row }, headers: { ETag: etagOf(row) } };
   }],
-  ["GET", /^\/entries\/([^/]+)\/revisions$/, async ({ ctx, params }) => {
+  ["GET", /^\/entries\/([^/]+)\/revisions$/, async ({ ctx, url, params }) => {
     requirePermission(ctx, "cms.read");
     const entry = await loadEntry(getPool(), params[0]);
-    const { rows } = await getPool().query(
-      "SELECT id, number, kind, content_sha256, restored_from, created_at, created_by, content FROM cms.revisions WHERE entry_id = $1 ORDER BY number DESC LIMIT 200",
-      [entry.id],
+    const { rows, page } = await pagedQuery(getPool(), url,
+      "SELECT id, number, kind, content_sha256, restored_from, created_at, created_by, content FROM cms.revisions WHERE entry_id = $1 ORDER BY number DESC",
+      [entry.id], { fallback: 200, max: 200 },
     );
-    return { body: { data: rows.map((r) => ({ ...r, current: r.id === entry.published_revision_id })) } };
+    return { body: { data: rows.map((r) => ({ ...r, current: r.id === entry.published_revision_id })), page } };
   }],
   ["POST", /^\/entries\/([^/]+)\/revisions\/([^/]+)\/restore$/, async ({ ctx, req, params }) => {
     requirePermission(ctx, "cms.read", "cms.write", "cms.publish");
@@ -413,12 +413,12 @@ const ADMIN_ROUTES = [
   ["GET", /^\/files$/, async ({ ctx, url }) => {
     requirePermission(ctx, "cms.read");
     const archived = url.searchParams.get("include_archived") === "1";
-    const { rows } = await getPool().query(
+    const { rows, page } = await pagedQuery(getPool(), url,
       `SELECT id, name, media_type, size_bytes::text AS size_bytes, sha256, created_at, archived_at FROM cms.files
-        WHERE organization = $1 AND ($2 OR archived_at IS NULL) ORDER BY created_at DESC LIMIT 1000`,
-      [config.cms.organization, archived],
+        WHERE organization = $1 AND ($2 OR archived_at IS NULL) ORDER BY created_at DESC, id DESC`,
+      [config.cms.organization, archived], { fallback: 1000, max: 1000 },
     );
-    return { body: { data: rows } };
+    return { body: { data: rows, page } };
   }],
   ["GET", /^\/files\/([^/]+)\/content$/, async ({ ctx, req, res, params }) => {
     requirePermission(ctx, "cms.read");
@@ -432,12 +432,12 @@ const ADMIN_ROUTES = [
     requirePermission(ctx, "cms.read");
     const entry = url.searchParams.get("entry_id");
     if (entry && !isUuid(entry)) throw new HttpError(400, "entry_id", "entry_id invalide.");
-    const { rows } = await getPool().query(
+    const { rows, page } = await pagedQuery(getPool(), url,
       `SELECT at, actor, action, entry_id, revision_id, file_id, correlation_id, detail FROM cms.audit
-        WHERE organization = $1 AND ($2::uuid IS NULL OR entry_id = $2) ORDER BY at DESC, id DESC LIMIT 200`,
-      [config.cms.organization, entry],
+        WHERE organization = $1 AND ($2::uuid IS NULL OR entry_id = $2) ORDER BY at DESC, id DESC`,
+      [config.cms.organization, entry], { fallback: 200, max: 200 },
     );
-    return { body: { data: rows } };
+    return { body: { data: rows, page } };
   }],
 ];
 
