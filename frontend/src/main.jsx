@@ -522,17 +522,21 @@ function Home() {
         </div>
         <div className="hero-mobile-foot"><p>{rich(hero.mobileText)}</p><button type="button" onClick={() => document.getElementById("home-offers")?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" })}><span>Faites<br />défiler</span><ArrowDown size={18} /></button></div><div className="hero-art">
           <div className="hero-frame">
-            {hero.image ? (
-              <img src={imageSrc(hero.image)} alt={hero.imageAlt} fetchPriority="high" />
-            ) : (
-              <img
-                src="/assets/brand/connexion-office.webp"
-                srcSet="/assets/brand/connexion-office-640.webp 640w, /assets/brand/connexion-office.webp 1254w"
-                sizes="(max-width: 680px) calc(100vw - 40px), (max-width: 1400px) 46vw, 600px"
-                alt={hero.imageAlt}
-                fetchPriority="high"
-              />
-            )}
+            {/* Masqué sous 681 px : aucune image n'y est téléchargée. */}
+            <picture>
+              <source media="(max-width: 680px)" srcSet="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" />
+              {hero.image ? (
+                <img src={imageSrc(hero.image)} alt={hero.imageAlt} fetchPriority="high" />
+              ) : (
+                <img
+                  src="/assets/brand/connexion-office-1254.webp"
+                  srcSet="/assets/brand/connexion-office-640.webp 640w, /assets/brand/connexion-office-1254.webp 1254w"
+                  sizes="(max-width: 1400px) 46vw, 600px"
+                  alt={hero.imageAlt}
+                  fetchPriority="high"
+                />
+              )}
+            </picture>
           </div>
           <div className="art-note"><span className="art-note-symbol"><ArrowUpRight size={20} /></span><div>{rich(hero.note)}</div></div>
           <div className="art-caption">
