@@ -68,6 +68,17 @@ Rôles dans le jeton : laisser la portée par défaut `roles` (mapper *client ro
 
 Si le Site Manager de Studio appelle aussi la Vitrine : mêmes mappers (Audience `vitrine-admin`, `organization`) sur la
 portée dédiée du client de Studio. Vérifier ensuite que Core accepte toujours les jetons de Studio (audience multiple).
+Le client confidentiel ou public de Studio garde sa propre audience : on ajoute, on ne remplace rien.
+
+Réponses de l'API du site quand un réglage manque (la connexion elle-même n'est pas en cause) :
+
+| Réponse | Cause | Remède |
+|---|---|---|
+| `401 audience_missing` | mapper Audience absent sur le client appelant | ajouter `vitrine-admin` à son audience |
+| `403 organization`, `details.cause: missing` | claim `organization` absent | ajouter le mapper Hardcoded claim |
+| `403 organization`, `details.cause: mismatch` | autre organisation | aucun réglage : accès légitimement refusé |
+| `403 forbidden`, `details.missing[]` | rôle du site absent | attribuer le rôle (§ 3) |
+| `401 token_expired` | session terminée | se reconnecter |
 
 ## 3. Attribution des rôles
 
