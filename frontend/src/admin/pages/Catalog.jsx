@@ -142,12 +142,18 @@ function SoftwareList() {
       const row = rows.find(r => r.core_application_code === app.code);
       const index = linked.indexOf(row);
       const archived = app.state === "archived";
-      const live = row?.published_revision_id && app.product && !archived;
+      const live = row?.published_revision_id && !row.archived_at && app.product && app.state === "on_sale" && app.catalogSource === "core";
+      const reason = app.catalogSource !== "core" ? "Le statut commercial ne peut pas être vérifié."
+        : app.state !== "on_sale" ? "La mise en vente se décide dans Studio."
+        : !app.product ? "Vérifiez la visibilité et les offres dans Studio."
+        : row?.archived_at ? "La présentation est retirée."
+        : !row?.published_revision_id ? "La présentation du site reste à publier séparément." : "";
       return <section className="a-card software-row" key={app.code}>
         <div><small className="a-meta">{app.code} · {stages[app.lifecycle]}</small><h2>{app.name}</h2>
           <Badge tone={live ? "success" : "warning"}>{row?.archived_at ? "Fiche retirée" : !row ? "À compléter" : live ? "En ligne" : row.published_revision_id ? "Publication CMS · hors ligne" : "Brouillon"}</Badge>
         </div>
         <div><strong>{commercialStates[app.state]} · {app.catalogSource !== "core" ? "Catalogue indisponible" : app.product && !archived ? app.product.offers.length + " offre(s) publiée(s)" : "Hors catalogue public"}</strong>
+          {reason && <p className="a-sub">{reason}</p>}
           <small className="a-sub">{row ? "/solutions/" + row.slug : "Aucune présentation enregistrée"}</small></div>
         <div className="software-actions">
           {write && linked.length > 1 && index >= 0 && <><Button variant="ghost" icon={ArrowUp} disabled={!index || busy} aria-label="Monter" onClick={() => move(index,-1)} /><Button variant="ghost" icon={ArrowDown} disabled={index === linked.length-1 || busy} aria-label="Descendre" onClick={() => move(index,1)} /></>}

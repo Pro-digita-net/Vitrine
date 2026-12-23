@@ -56,6 +56,7 @@ export function FieldEditor({ field, value, onChange, id, disabled }) {
 }
 
 function ListEditor({ field, value, onChange, disabled }) {
+  const listId = React.useId();
   const update = (i, key, v) => onChange(value.map((item, j) => (j === i ? { ...item, [key]: v } : item)));
   const move = (i, d) => {
     const next = [...value];
@@ -78,8 +79,8 @@ function ListEditor({ field, value, onChange, disabled }) {
           </div>
           <div className={`a-list-item-fields${(field.itemFields ?? []).length > 1 ? " is-grid" : ""}`}>
             {(field.itemFields ?? []).map((sub) => (
-              sub.kind === "image" ? <FieldEditor key={sub.key} field={sub} value={item?.[sub.key]} onChange={v => update(i, sub.key, v)} disabled={disabled} /> : <Field key={sub.key} label={sub.label}>
-                <TextInput multiline={sub.kind === "textarea" || sub.kind === "rich"} rows={2} value={item?.[sub.key]} onChange={(v) => update(i, sub.key, v)} disabled={disabled} />
+              sub.kind === "image" ? <FieldEditor key={sub.key} field={sub} value={item?.[sub.key]} onChange={v => update(i, sub.key, v)} disabled={disabled} /> : <Field key={sub.key} label={sub.label} htmlFor={`${listId}-${i}-${sub.key}`}>
+                <TextInput id={`${listId}-${i}-${sub.key}`} aria-label={`${sub.label} · élément ${i+1}`} multiline={sub.kind === "textarea" || sub.kind === "rich"} rows={2} value={item?.[sub.key]} onChange={(v) => update(i, sub.key, v)} disabled={disabled} />
               </Field>
             ))}
           </div>

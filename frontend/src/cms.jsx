@@ -56,7 +56,8 @@ export async function loadPublishedCatalog(signal) {
     loadCatalog({ base: CMS_BASE, org: CMS_ORG, staticCatalog: STATIC, signal }),
     loadPublishedCommerce(signal),
   ]);
-  return { ...catalog, commerce };
+  // loadCatalog conserve le tableau statique par référence si la collection SaaS a échoué.
+  return { ...catalog, commerce, productsUnavailable: catalog.products === STATIC.products };
 }
 
 /** Brouillons de toutes les collections (administration, jeton requis), au format des contenus publiés. */

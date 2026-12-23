@@ -156,8 +156,16 @@ function PublicPacks({ commerce }) {
         <h3>{pack.name}</h3>
         <p>{pack.description}</p>
         {pack.software.map(s => <p key={s.application}>{s.name} · {s.plan_name}{!s.required && " (en option)"}</p>)}
-        {pack.prices.filter(p => !p.application).map(p => <strong key={p.interval+p.currency}>{formatPrice(p)}</strong>)}
-        {commerce.account.ready && <Button to={commerce.account.url+"/packs?pack="+encodeURIComponent(pack.code)}>Configurer dans Account</Button>}
+        <p>Licences {pack.license_mode === "shared" ? "partagées" : "par logiciel"}
+          {pack.included_licenses != null && ` · incluses ${pack.included_licenses}`}
+          {pack.min_licenses != null && ` · minimum ${pack.min_licenses}`}
+          {pack.max_licenses != null && ` · maximum ${pack.max_licenses}`}</p>
+        {pack.prices.map(p => <strong key={[p.application,p.interval,p.currency].join("-")}>
+          {p.application && `Option ${pack.software.find(s => s.application === p.application)?.name ?? p.application} · `}{formatPrice(p)}
+        </strong>)}
+        {!pack.prices.some(p => !p.application) && <p>Tarif indisponible</p>}
+        {!!pack.trial_days && <p>Essai de {pack.trial_days} jours si éligible.</p>}
+        {commerce.account.ready && pack.prices.some(p => !p.application) && <Button to={commerce.account.url+"/packs?pack="+encodeURIComponent(pack.code)}>Configurer dans Account</Button>}
       </article>)}</div>}
   </section>;
 }

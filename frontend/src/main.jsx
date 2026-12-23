@@ -261,7 +261,7 @@ function ProductCard({ product }) {
   const { cardLabel } = usePage("solutions").sections.search;
   return (
     <Link className="product-card" to={`/solutions/${product.id}`}>
-      {(product.image || product.logoUrl) && <img className="detail-visual" src={product.image || product.logoUrl} alt={product.imageAlt || ""} />}
+      {(product.image || product.logoUrl) && <img loading="lazy" decoding="async" className="detail-visual" src={product.image || product.logoUrl} alt={product.imageAlt || ""} />}
       <div className="product-info">
         <div className="product-meta"><span className="category-label">{product.category}</span></div>
         <div className="product-title">
@@ -541,7 +541,7 @@ function Home() {
           </div>
         </div>
       </section>}
-      {offers.visible && <div id="home-offers" className="offer-strip container" aria-label="Nos domaines d’intervention">
+      {offers.visible && <div role="region" id="home-offers" className="offer-strip container" aria-label="Nos domaines d’intervention">
         <span>{rich(offers.label)}</span>
         {services.map((service) => <Link key={service.id} to={`/expertises/${service.id}`}><Icon name={service.icon} /><span>{service.name}<small>{(service.tags || []).join(" · ")}</small></span><Arrow /></Link>)}
       </div>}
@@ -643,7 +643,8 @@ function Home() {
 }
 
 function Catalog() {
-  const { products } = useCatalog();
+  const { products, productsUnavailable, commerce } = useCatalog();
+  const unavailable = productsUnavailable || commerce?.source === "unavailable";
   const { heading, help, search, commerce: commerceLink } = usePage("solutions").sections;
   const [params, setParams] = useSearchParams();
   const query = params.get("q") || "";
@@ -688,7 +689,7 @@ function Catalog() {
         {commerceLink?.visible !== false && commerceLink?.label && <p className="commerce-inline-link"><Link className="quiet-link" to={safeHref(commerceLink.to) || "/logiciels"}>{commerceLink.label} <Arrow /></Link></p>}
       </section>
       <section className="container catalog-content">
-        <div className="catalog-controls">
+        {products.length > 0 && <><div className="catalog-controls">
           <label className="search-field">
             <Search size={20} />
             <input
@@ -703,7 +704,7 @@ function Catalog() {
             {(filtered.length === 1 ? search.countOne : search.countMany).replace("{n}", filtered.length)}
           </span>
         </div>
-        <div className="filter-list" aria-label="Filtrer par usage">
+        <div className="filter-list" role="group" aria-label="Filtrer par usage">
           {categories.map((c) => (
             <button
               key={c}
@@ -717,6 +718,7 @@ function Catalog() {
             </button>
           ))}
         </div>
+        </>}
         {filtered.length ? (
           <div className="products-grid">
             {filtered.slice((page - 1) * pageSize, page * pageSize).map((p) => (
@@ -726,11 +728,12 @@ function Catalog() {
         ) : (
           <div className="empty-state">
             <Search />
-            <h2>{products.length ? search.emptyTitle : "Aucun logiciel publié pour le moment."}</h2>
+            <h2 aria-live="polite">{products.length ? search.emptyTitle : unavailable ? "Catalogue momentanément indisponible." : "Aucun logiciel publié pour le moment."}</h2>
+            {!products.length && <p>{unavailable ? "Réessayez dans quelques instants." : "Vous pouvez nous contacter pour nous présenter votre besoin."}</p>}
             {products.length > 0 && <p>{search.emptyText}</p>}
-            <button hidden={!products.length} className="button" onClick={() => setParams({})}>
+            {products.length > 0 && <button className="button" onClick={() => setParams({})}>
               {search.resetLabel} <ArrowRight size={18} />
-            </button>
+            </button>}
           </div>
         )}
         {pages > 1 && (
