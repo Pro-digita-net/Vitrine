@@ -880,7 +880,7 @@ main:focus {
   gap: 8px 14px;
   margin-bottom: 12px;
   font-size: 8px;
-  color: #667789;
+  color: #5a6a7c;
 }
 .formation-meta span {
   display: inline-flex;
@@ -927,7 +927,7 @@ main:focus {
 .knowledge-row { display: flex; gap: 8px; align-items: center; border-bottom: 1px solid #e6ebf1; padding: 10px 0; font-size: 8px; }
 .knowledge-row svg { color: #747f99; }
 .knowledge-row svg:last-child { margin-left: auto; }
-.invoice-summary { display: flex; justify-content: space-between; align-items: center; padding: 12px; background: white; border: 1px solid #e4e8ec; border-radius: 4px; margin-bottom: 8px; font-size: 8px; color: #728295; }
+.invoice-summary { display: flex; justify-content: space-between; align-items: center; padding: 12px; background: white; border: 1px solid #e4e8ec; border-radius: 4px; margin-bottom: 8px; font-size: 8px; color: #5a6a7c; }
 .invoice-summary strong { display: block; font-size: 22px; font-weight: 500; color: #172c44; margin-top: 5px; }
 .invoice-stamp { display: flex; gap: 4px; align-items: center; color: #26745f; }
 .invoice-row { display: flex; align-items: center; gap: 12px; border-bottom: 1px solid #e6ebf1; padding: 10px 0; font-size: 8px; }
@@ -1028,7 +1028,7 @@ main:focus {
 .mini-stats small {
   font-size: 8px;
   display: block;
-  color: #728295;
+  color: #5a6a7c;
 }
 .mini-stats strong {
   display: block;
@@ -1055,7 +1055,7 @@ main:focus {
 }
 .preview-sub {
   font-size: 8px;
-  color: #728295;
+  color: #5a6a7c;
   margin-top: -7px;
 }
 .mini-pill {
@@ -1919,8 +1919,10 @@ main:focus {
 .contact-next {
   margin-top: 55px;
 }
-.contact-next h3 {
+.contact-next h2 {
   font-size: 20px;
+  line-height: 1.22;
+  letter-spacing: -0.025em;
   margin-bottom: 22px;
 }
 .contact-next p {

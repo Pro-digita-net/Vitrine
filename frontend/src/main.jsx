@@ -723,6 +723,7 @@ function Catalog() {
           ))}
         </div>
         </>}
+        {filtered.length > 0 && <h2 className="sr-only">Liste des logiciels</h2>}
         {filtered.length ? (
           <div className="products-grid">
             {filtered.slice((page - 1) * pageSize, page * pageSize).map((p) => (
@@ -950,6 +951,7 @@ function FormationsCatalog() {
             </button>
           ))}
         </div>
+        {filtered.length > 0 && <h2 className="sr-only">Liste des formations</h2>}
         {filtered.length ? (
           <div className="products-grid">
             {filtered.slice((page - 1) * pageSize, page * pageSize).map((f) => (
@@ -1458,7 +1460,7 @@ function Contact() {
             <Arrow />
           </a>
           {next.visible && <div className="contact-next">
-            <h3>{next.title}</h3>
+            <h2>{next.title}</h2>
             {next.items.map((item, i) => (
               <p key={i}>
                 <span>{String(i + 1).padStart(2, "0")}</span> {item.text}
