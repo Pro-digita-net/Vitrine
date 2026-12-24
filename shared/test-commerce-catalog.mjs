@@ -31,6 +31,13 @@ assert.equal(catalog.length, 1);
 assert.equal(catalog[0].offers.length, 3);
 assert.equal(formatPrice(catalog[0].offers[0].prices[0]).replace(/\s/g, " "), "19,00 € / mois HT");
 assert.equal(offerPriceLabel(catalog[0].offers[1]), "Sur devis");
+// Régime de TVA donné par Core : montants repris tels quels, aucun calcul ici.
+const taxed = (tax, over = {}) => offerPriceLabel(normalizeCatalog({ data: [{ application: "x", name: "X", offers: [{ code: "o", name: "O", prices: [{ amount_cents: 4500, currency: "EUR", interval: "month", billing_model: "flat", tax_behavior: "exclusive", tax, ...over }] }] }] })[0].offers[0]).replace(/\s/g, " ");
+assert.equal(taxed({ regime: "vat", rate_bp: 2000, excl_tax_cents: 4500, tax_cents: 900, incl_tax_cents: 5400 }), "45,00 € / mois HT (54,00 € TTC)");
+assert.equal(taxed({ regime: "vat", rate_bp: 2000, excl_tax_cents: 4500, tax_cents: 900, incl_tax_cents: 5400 }, { amount_cents: 5400, tax_behavior: "inclusive" }), "45,00 € / mois HT (54,00 € TTC)");
+assert.equal(taxed({ regime: "franchise", rate_bp: null, excl_tax_cents: 4500, tax_cents: 0, incl_tax_cents: 4500 }), "45,00 € / mois · TVA non applicable");
+assert.equal(taxed(null), "45,00 € / mois HT");
+assert.equal(taxed({ regime: "inconnu", excl_tax_cents: 1, incl_tax_cents: 1 }), "45,00 € / mois HT");
 assert.equal(offerPriceLabel(catalog[0].offers[2]), "Tarif non publié");
 // Paliers et tarifs négociés : jamais « Gratuit » ni un montant de base trompeur, comme dans Studio et Account.
 const rate = (over) => ({ amount_cents: 0, currency: "EUR", interval: "month", billing_model: "per_unit", tiers: null, ...over });
