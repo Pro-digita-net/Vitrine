@@ -393,3 +393,13 @@ textarea.a-input { resize: vertical; line-height: 1.5; }
 .software-info { display:grid; gap:14px; overflow-wrap:anywhere }
 .software-info p { margin:4px 0 }
 @media(max-width:680px){.software-row {align-items:stretch;flex-direction:column;padding:18px}.software-actions .a-btn{white-space:normal;height:auto;min-height:44px}}
+
+.a-index { display:flex; flex-wrap:wrap; gap:8px 16px; padding:16px; }
+.a-index h2 { width:100%; font-size:1rem; }
+.a-index a { text-decoration:underline; text-underline-offset:3px; }
+.a-section { scroll-margin-top:88px; }
+@media (max-width:640px) {
+  .a-notice { display:grid; grid-template-columns:20px minmax(0,1fr); }
+  .a-notice > .a-btn { grid-column:1 / -1; width:100%; white-space:normal; }
+  .a-index a { display:flex; align-items:center; min-height:44px; }
+}

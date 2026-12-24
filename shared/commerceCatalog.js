@@ -133,7 +133,16 @@ function normalizePrice(row) {
     included_units: finite(row.included_units),
     tiers: list(row.tiers),
     tax_behavior: text(row.tax_behavior),
+    tax: normalizeTax(row.tax),
   };
+}
+
+/** Taxe calculée par Core selon le régime choisi dans Studio. Rien n'est recalculé ni supposé ici. */
+function normalizeTax(tax) {
+  if (!tax || typeof tax !== "object" || !["franchise", "vat"].includes(tax.regime)) return null;
+  const excl = finite(Number(tax.excl_tax_cents));
+  const incl = finite(Number(tax.incl_tax_cents));
+  return excl === null || incl === null ? null : { regime: tax.regime, excl_tax_cents: excl, incl_tax_cents: incl };
 }
 
 export function formatMoney(cents, currency = "EUR") {
@@ -155,11 +164,12 @@ export function formatPrice(price) {
   if (price.billing_model === "custom" || price.amount_cents === null) return "Sur devis";
   if (tiered(price)) return "Tarif par paliers";
   if (price.billing_model === "free" || price.amount_cents === 0) return "Gratuit";
-  const money = formatMoney(price.amount_cents, price.currency);
+  const vat = price.tax?.regime === "vat";
+  const money = formatMoney(vat ? price.tax.excl_tax_cents : price.amount_cents, price.currency);
   if (!money) return "Tarif non publié";
   const interval = INTERVALS[price.interval] || price.interval;
   const model = MODELS[price.billing_model];
-  const tax = price.tax_behavior === "inclusive" ? "TTC" : price.tax_behavior === "exclusive" ? "HT" : "";
+  const tax = vat ? `HT (${formatMoney(price.tax.incl_tax_cents, price.currency)} TTC)` : price.tax ? "· TVA non applicable" : price.tax_behavior === "inclusive" ? "TTC" : price.tax_behavior === "exclusive" ? "HT" : "";
   return [money, interval ? `/ ${interval}` : "", model && price.billing_model !== "flat" ? model : "", tax].filter(Boolean).join(" ");
 }
 

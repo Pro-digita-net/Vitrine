@@ -207,7 +207,7 @@ export function createApp({ worker } = {}) {
     } catch (error) {
       if (error instanceof HttpError) {
         if (error.status >= 500) log.warn({ code: error.code, path: clip(url.pathname, 160) }, "Requête refusée (service dépendant indisponible)");
-        return send(res, error.status, { error: error.code, message: error.message }, error.headers);
+        return send(res, error.status, { error: error.code, message: error.message, ...(error.details ? { details: error.details } : {}) }, error.headers);
       }
       if (error instanceof ValidationError) {
         return send(res, 400, { error: "validation", message: validationSummary(error.errors), errors: error.errors });

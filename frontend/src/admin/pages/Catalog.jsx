@@ -112,6 +112,45 @@ export default function Catalog() {
 const softwareList = () => api("/api/v1/admin/cms/entries?collection=saas&include_archived=1").then(response => response.raw);
 const commercialStates = { preparation: "En préparation", on_sale: "En vente", unpublished: "Vente suspendue", archived: "Archivé" };
 const stages = { planned: "En préparation", development: "En développement", operational: "Opérationnel", archived: "Archivé" };
+/** Pourquoi le logiciel n'est pas présenté sur le site. Vide : il l'est. */
+function absenceReason(app, row) {
+  return app.catalogSource !== "core" ? "Le statut commercial ne peut pas être vérifié."
+    : app.state !== "on_sale" ? "La mise en vente se décide dans Studio."
+    : !app.product ? "Vérifiez la visibilité et les offres dans Studio."
+    : row?.archived_at ? "La présentation est retirée."
+    : !row?.published_revision_id ? "La présentation du site reste à publier séparément." : "";
+}
+/** Libellé public d'une fonctionnalité ou d'un quota ; sans libellé dans Core, son code. */
+const capabilityName = (app, code) => app.product?.features.find((f) => f.code === code)?.name || code;
+function quotaText(app, code, value) {
+  const unit = app.product?.features.find((f) => f.code === code)?.unit;
+  const amount = value === null ? "non précisé" : typeof value === "number" ? [value.toLocaleString("fr-FR"), unit].filter(Boolean).join(" ") : typeof value === "string" ? value : JSON.stringify(value);
+  return `${capabilityName(app, code)} · ${amount}`;
+}
+/** Conditions commerciales de Core, en lecture seule : elles se modifient dans Studio. */
+function CommercialTerms({ app, entry, isNew }) {
+  const reason = absenceReason(app, entry);
+  return <section className="a-card software-info" aria-labelledby="conditions-commerciales">
+    <h2 id="conditions-commerciales">Conditions commerciales</h2>
+    <p className="a-sub">Lecture seule. Elles viennent de Core et se modifient dans Studio.</p>
+    <strong>{app.code} · {stages[app.lifecycle]} · {commercialStates[app.state]}</strong>
+    <p>{reason ? <><strong>Absent du site.</strong> {reason}</> : "Présent sur le site."}</p>
+    <p>{app.requires_subscription ? "Abonnement requis" : "Accès sans abonnement obligatoire"}</p>
+    {app.product && !app.product.offers.length && <p>Aucune offre publiée.</p>}
+    {app.product?.offers.map(o => <div key={o.code}><h3>{o.name}</h3>
+      {o.prices.map((p,i) => <p key={i}>{formatPrice(p)}</p>)}
+      {!o.prices.length && <p>Aucun tarif publié.</p>}
+      {o.features_included.length > 0 && <p>Inclus : {o.features_included.map(code => capabilityName(app, code)).join(", ")}</p>}
+      {o.min_licenses != null && <p>Minimum de licences · {o.min_licenses}</p>}
+      {o.max_licenses != null && <p>Maximum de licences · {o.max_licenses}</p>}
+      {Object.entries(o.quotas).map(([k,v]) => <p key={k}>{quotaText(app, k, v)}</p>)}
+      {o.trial_days && <p>Essai de {o.trial_days} jours</p>}
+      {o.conditions && <p>{o.conditions}</p>}
+    </div>)}
+    <StudioLink />
+    {!isNew && <Link className="a-strong-link" to="/contenus/faq">Gérer la FAQ de la fiche</Link>}
+  </section>;
+}
 function StudioLink() {
   return <a className="a-btn a-btn-secondary" target="_blank" rel="noopener noreferrer" href="https://studio.pro-digital.net/apps/registre">Ouvrir Studio <ArrowUp size={16} style={{ transform: "rotate(45deg)" }} /></a>;
 }
@@ -142,12 +181,14 @@ function SoftwareList() {
       const row = rows.find(r => r.core_application_code === app.code);
       const index = linked.indexOf(row);
       const archived = app.state === "archived";
-      const live = row?.published_revision_id && app.product && !archived;
+      const live = row?.published_revision_id && !row.archived_at && app.product && app.state === "on_sale" && app.catalogSource === "core";
+      const reason = absenceReason(app, row);
       return <section className="a-card software-row" key={app.code}>
         <div><small className="a-meta">{app.code} · {stages[app.lifecycle]}</small><h2>{app.name}</h2>
           <Badge tone={live ? "success" : "warning"}>{row?.archived_at ? "Fiche retirée" : !row ? "À compléter" : live ? "En ligne" : row.published_revision_id ? "Publication CMS · hors ligne" : "Brouillon"}</Badge>
         </div>
         <div><strong>{commercialStates[app.state]} · {app.catalogSource !== "core" ? "Catalogue indisponible" : app.product && !archived ? app.product.offers.length + " offre(s) publiée(s)" : "Hors catalogue public"}</strong>
+          {reason && <p className="a-sub">{reason}</p>}
           <small className="a-sub">{row ? "/solutions/" + row.slug : "Aucune présentation enregistrée"}</small></div>
         <div className="software-actions">
           {write && linked.length > 1 && index >= 0 && <><Button variant="ghost" icon={ArrowUp} disabled={!index || busy} aria-label="Monter" onClick={() => move(index,-1)} /><Button variant="ghost" icon={ArrowDown} disabled={index === linked.length-1 || busy} aria-label="Descendre" onClick={() => move(index,1)} /></>}
@@ -471,22 +512,7 @@ function ItemEditor({ collection, cat, id }) {
           ))}
         </div>
         <aside className="a-editor-side">
-          {app && <section className="a-card software-info">
-            <h2>Catalogue Core</h2><strong>{app.code} · {stages[app.lifecycle]} · {commercialStates[app.state]}</strong>
-            <p>{app.requires_subscription ? "Abonnement requis" : "Accès sans abonnement obligatoire"}</p>
-            {!app.product && <p>{app.catalogSource === "core" ? "Hors catalogue public" : "Catalogue indisponible"}</p>}
-            {app.product?.features.map(f => <p key={f.code}>{f.name} {f.unit}</p>)}
-            {app.product?.offers.map(o => <div key={o.code}><strong>{o.name}</strong>
-              {o.prices.map((p,i) => <p key={i}>{formatPrice(p)}</p>)}
-              <p>{o.features_included.join(", ")}</p>
-              {o.min_licenses != null && <p>Minimum de licences · {o.min_licenses}</p>}
-              {o.max_licenses != null && <p>Maximum de licences · {o.max_licenses}</p>}
-              {Object.entries(o.quotas).map(([k,v]) => <p key={k}>{k} · {JSON.stringify(v)}</p>)}
-              {o.trial_days && <p>Essai de {o.trial_days} jours</p>}<p>{o.conditions}</p>
-            </div>)}
-            <StudioLink />
-            {!isNew && <Link className="a-strong-link" to="/contenus/faq">Gérer la FAQ de la fiche</Link>}
-          </section>}
+          {app && <CommercialTerms app={app} entry={entry} isNew={isNew} />}
           <section className="a-card">
             <header className="a-card-head"><h2>Historique</h2></header>
             <EntryHistory entry={entry} />

@@ -15,11 +15,13 @@ export function send(res, status, body, headers = {}) {
 }
 
 export class HttpError extends Error {
-  constructor(status, code, message, headers = {}) {
+  /** `details` : précisions sans donnée sensible, renvoyées au client (ex. permissions manquantes). */
+  constructor(status, code, message, headers = {}, details = undefined) {
     super(message);
     this.status = status;
     this.code = code;
     this.headers = headers;
+    this.details = details;
   }
 }
 

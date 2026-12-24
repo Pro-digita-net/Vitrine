@@ -36,9 +36,14 @@ let cache = { keys: null, at: 0, jwksUri: "" };
 let lastForcedRefresh = 0;
 
 const b64json = (part) => JSON.parse(Buffer.from(part, "base64url").toString("utf8"));
-const unauthorized = (why) => new HttpError(401, "invalid_token", `Jeton refusé : ${why}.`, {
+// STU-01 : trois causes distinctes, pour ne pas demander de se reconnecter quand c'est un réglage qui manque.
+//   token_expired     la session est terminée : se reconnecter suffit ;
+//   audience_missing  jeton authentique mais non destiné au site : réglage Keycloak (docs/KEYCLOAK.md §2), se reconnecter ne change rien ;
+//   invalid_token     signature, émetteur ou format refusés.
+// Le contrôle lui-même est inchangé : un jeton refusé avant l'est toujours, avec le même statut.
+const unauthorized = (why, code = "invalid_token", details = undefined) => new HttpError(401, code, `Jeton refusé : ${why}.`, {
   "WWW-Authenticate": `Bearer error="invalid_token"`,
-});
+}, details);
 
 export const adminEnabled = () => Boolean(config.oidc.issuer && config.oidc.audience);
 
@@ -116,8 +121,9 @@ export async function verifyToken(token) {
   const skew = config.oidc.clockSkewSec;
   if (String(claims.iss ?? "").replace(/\/$/, "") !== config.oidc.issuer) throw unauthorized("émetteur inattendu");
   const aud = Array.isArray(claims.aud) ? claims.aud : [claims.aud];
-  if (!aud.includes(config.oidc.audience)) throw unauthorized("audience inattendue");
-  if (typeof claims.exp !== "number" || claims.exp + skew < now) throw unauthorized("expiré");
+  if (typeof claims.exp !== "number") throw unauthorized("échéance absente");
+  if (claims.exp + skew < now) throw unauthorized("expiré", "token_expired");
+  if (!aud.includes(config.oidc.audience)) throw unauthorized("audience inattendue", "audience_missing", { expected: config.oidc.audience });
   if (typeof claims.nbf === "number" && claims.nbf - skew > now) throw unauthorized("pas encore valide");
   if (typeof claims.sub !== "string" || !claims.sub) throw unauthorized("sujet absent");
   return claims;
@@ -145,7 +151,10 @@ export async function authenticate(req) {
   const claims = await verifyToken(match[1]);
   const org = claims[config.oidc.organizationClaim];
   const orgs = Array.isArray(org) ? org : [org];
-  if (!orgs.includes(config.cms.organization)) throw new HttpError(403, "organization", "Organisation non autorisée pour ce jeton.");
+  if (!orgs.includes(config.cms.organization)) {
+    // Claim absent : réglage Keycloak. Claim présent mais différent : compte d'une autre organisation.
+    throw new HttpError(403, "organization", "Organisation non autorisée pour ce jeton.", {}, { cause: org === undefined || org === null || org === "" ? "missing" : "mismatch" });
+  }
   const label = (v) => (typeof v === "string" ? v.slice(0, 200) : "");
   const actor = `${claims.iss}#${claims.sub}`.slice(0, 300);
   // Affichage seulement (jamais écrit dans l'audit) : nom et e-mail du compte connecté.
@@ -156,7 +165,7 @@ export async function authenticate(req) {
 
 export function requirePermission(identity, ...needed) {
   const missing = needed.filter((p) => !identity.permissions.has(p));
-  if (missing.length) throw new HttpError(403, "forbidden", `Permission requise : ${missing.join(", ")}.`);
+  if (missing.length) throw new HttpError(403, "forbidden", `Permission requise : ${missing.join(", ")}.`, {}, { missing });
 }
 
 /** Tests : vide le cache des clés. */
