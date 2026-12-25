@@ -515,8 +515,8 @@ export const SITE_SETTINGS = {
       f("anotherLabel", "text", "Après envoi : nouvelle demande", "Envoyer une autre demande"),
       f("referenceLabel", "text", "Après envoi : libellé de la référence", "Référence de votre demande"),
       f("errorTitle", "text", "Demande refusée : titre", "Votre demande n’a pas été envoyée."),
-      f("unavailableTitle", "text", "Service indisponible : titre", "Votre demande n’a pas pu être enregistrée."),
-      f("unavailableText", "rich", "Service indisponible : texte (%email% = e-mail de contact)", "Rien n’a été envoyé. Vos réponses sont conservées sur cette page : vous pouvez réessayer, ou nous écrire directement à %email%."),
+      f("unavailableTitle", "text", "Service indisponible : titre", "Envoi non confirmé"),
+      f("unavailableText", "rich", "Service indisponible : texte (%email% = e-mail de contact)", "Vos réponses restent sur cette page. Vous pouvez aussi nous écrire à %email%."),
       f("retryLabel", "text", "Service indisponible : bouton", "Réessayer l’envoi"),
     ]),
     sec("faq", "Questions fréquentes (FAQ)", [
