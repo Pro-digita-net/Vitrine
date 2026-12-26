@@ -20,35 +20,20 @@ const EMPTY = { given_name: "", family_name: "", email: "", company: "", subject
 const newKey = () => (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}`);
 
 function unavailableReason(status, code) {
-  const tag = code ? ` (erreur ${code})` : "";
-  if (code === "origin") return `L’origine de cette page n’est pas autorisée à envoyer une demande${tag}.`;
-  if (code === "content_type") return `Le format envoyé n’est pas du JSON${tag}.`;
-  if (code === "idempotency_key") return `La clé d’envoi est absente ou invalide${tag}.`;
-  if (code === "honeypot") return `Le champ anti-robot n’était pas vide${tag}.`;
-  if (code === "invalid_json") return `Le corps envoyé n’est pas un JSON valide${tag}.`;
-  if (code === "incomplete") return `La connexion a été coupée pendant l’envoi${tag}.`;
-  if (code === "conflict") return `Cette clé d’envoi a déjà servi pour une autre demande${tag}.`;
-  if (code === "too_large" || status === 413) return `La demande dépasse la taille acceptée par le serveur${tag}.`;
-  if (status === 405) return `Le serveur refuse la méthode utilisée${tag}.`;
-  if (status === 404) return `L’adresse d’envoi est introuvable${tag}.`;
-  if (status === 502 || status === 504) return `La passerelle n’a pas obtenu de réponse du service de contact (HTTP ${status})${tag}.`;
-  if (status === 503) return `Le service de contact est indisponible (HTTP 503)${tag}.`;
-  if (status >= 500) return `Le serveur a renvoyé une erreur interne (HTTP ${status})${tag}.`;
-  if (status) return `L’envoi a échoué (HTTP ${status})${tag}.`;
-  return "L’envoi a échoué sans code identifiable.";
+  if (status === 429) return "Plusieurs demandes ont été envoyées récemment. Patientez avant de réessayer."
+  if (status === 409) return "Une demande différente a déjà été reçue. Vérifiez votre message avant de le renvoyer."
+  if (code === "too_large" || status === 413) return "Votre demande est trop longue. Raccourcissez votre message ou contactez-nous par e-mail."
+  if (status === 400) return "Vérifiez les champs signalés puis réessayez."
+  if (status === 403 || status === 404 || status === 405) return "Ce formulaire ne peut pas transmettre votre demande. Utilisez le lien de contact par e-mail."
+  return "Le service ne répond pas correctement. Vérifiez la réception de votre demande avant de la renvoyer."
 }
 
 function networkReason(error) {
-  if (error?.name === "TimeoutError" || error?.name === "AbortError") {
-    return "Délai dépassé : le serveur de contact n’a pas répondu dans les 20 secondes.";
-  }
-  if (typeof navigator !== "undefined" && navigator.onLine === false) {
-    return "Aucune connexion Internet détectée : la demande n’a pas quitté cet appareil.";
-  }
-  const detail = typeof error?.message === "string" ? error.message.replace(/\s+/g, " ").trim().slice(0, 140) : "";
-  return detail
-    ? `Impossible de joindre le service de contact : ${detail}.`
-    : "Impossible de joindre le service de contact : le réseau ou le serveur n’a pas répondu.";
+  if (error?.name === "TimeoutError" || error?.name === "AbortError")
+    return "Le délai de réponse est dépassé. La réception de votre demande n’est pas confirmée."
+  if (typeof navigator !== "undefined" && navigator.onLine === false)
+    return "Vous semblez hors connexion. Reconnectez-vous puis réessayez sans quitter cette page."
+  return "Impossible de joindre le service. Vérifiez votre connexion puis réessayez."
 }
 
 const EMAIL_RE = /^[^\s@<>"(),;:]+@[^\s@<>"(),;:]+\.[^\s@<>"(),;:]{2,}$/;
@@ -203,7 +188,7 @@ export default function ContactForm({ initialSubject = "" }) {
       const data = await response.json().catch(() => null);
       if (!data || typeof data !== "object") {
         setFeedback({
-          message: `Le service a répondu HTTP ${response.status} sans message JSON. L’enregistrement n’est pas confirmé.`,
+          message: unavailableReason(response.status, data?.error),
           errors: [],
           code: "unreadable_response",
         });
@@ -217,25 +202,25 @@ export default function ContactForm({ initialSubject = "" }) {
         track("form_submit", { label: form.subject.slice(0, 80) });
       } else if ((response.status === 201 || response.status === 200) && !data.id) {
         setFeedback({
-          message: `Le service a répondu HTTP ${response.status} sans référence de demande. L’enregistrement n’est pas confirmé.`,
+          message: unavailableReason(response.status, data?.error),
           errors: [],
           code: data.error || "missing_id",
         });
         setStatus("unavailable");
       } else if (response.status === 400 || response.status === 409 || response.status === 429) {
         setFeedback({
-          message: data.message || unavailableReason(response.status, data.error),
+          message: unavailableReason(response.status, data.error),
           errors: Array.isArray(data.errors) ? data.errors : [],
-          code: data.error || "",
+          code: data.error || String(response.status),
         });
         setStatus("invalid");
         track("form_error", { label: data.error || "validation" });
         if (response.status === 409) keyRef.current = newKey();
       } else {
         setFeedback({
-          message: data.message || unavailableReason(response.status, data.error),
+          message: unavailableReason(response.status, data.error),
           errors: Array.isArray(data.errors) ? data.errors : [],
-          code: data.error || "",
+          code: data.error || String(response.status),
         });
         setStatus("unavailable");
       }
@@ -366,7 +351,7 @@ export default function ContactForm({ initialSubject = "" }) {
         <div>
           <h3 ref={resultRef} tabIndex={-1}>{formText.errorTitle}</h3>
           <p>{feedback.message}</p>
-          {feedback.code && <p className="contact-question-help">Code : {feedback.code}</p>}
+          {feedback.code && <details className="contact-question-help"><summary>Détail pour l’assistance</summary><p>{feedback.code}</p></details>}
           {!!feedback.errors.length && <ul>{feedback.errors.map(error => <li key={`${error.field}:${error.message}`}>{error.message}</li>)}</ul>}
         </div>
       </section>}
@@ -375,8 +360,8 @@ export default function ContactForm({ initialSubject = "" }) {
         <CircleAlert aria-hidden="true" />
         <div>
           <h3 id="unavailable-heading" ref={resultRef} tabIndex={-1}>{formText.unavailableTitle}</h3>
-          <p><strong>Raison :</strong> {feedback.message || "Le service est indisponible, sans précision renvoyée."}</p>
-          {feedback.code && <p className="contact-question-help">Code : {feedback.code}</p>}
+          <p>{feedback.message}</p>
+          {feedback.code && <details className="contact-question-help"><summary>Détail pour l’assistance</summary><p>{feedback.code}</p></details>}
           <p>{rich(formText.unavailableText, site.company.email)}</p>
           {!!feedback.errors.length && <ul>{feedback.errors.map(error => <li key={error.field || error.message}>{error.message}</li>)}</ul>}
           <button type="submit" className="button">{formText.retryLabel} <ArrowUpRight size={17} aria-hidden="true" /></button>

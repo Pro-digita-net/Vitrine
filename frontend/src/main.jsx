@@ -50,7 +50,7 @@ import { faqFor } from "../../shared/cmsCatalog.js";
 import { startTracking, trackPage } from "./tracking.js";
 import { rich, paragraphs } from "./rich.jsx";
 import { definitionFor, readContent, safeHref, SITE_PAGES } from "../../shared/siteContent.js";
-import { usePageMotion } from "./motion";
+
 import { updateMetadata } from "./seo.js";
 import ContactForm from "./ContactForm.jsx";
 import { CommerceCatalog, CommerceDetail, ComparePage, DemoPage, HomeCommerce, PricingPage, SubscribePage, TrialPage } from "./commerce.jsx";
@@ -1557,11 +1557,29 @@ function PreviewBanner() {
     </div>
   );
 }
+const PageMotion = import.meta.env.SSR ? null : React.lazy(() => import("./motion.js"));
+
+// Le formulaire est utilisable dès le premier affichage, sans attendre les animations.
+function ContactHeader() {
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: "instant" });
+    const header = document.querySelector(".header");
+    const update = () => header?.classList.toggle("is-scrolled", window.scrollY > 12);
+    update();
+    window.addEventListener("scroll", update, { passive: true });
+    return () => window.removeEventListener("scroll", update);
+  }, []);
+  return null;
+}
+
 export function Shell() {
   const location = useLocation();
-  usePageMotion(location.pathname);
+
   return (
     <>
+      {!PageMotion ? null : location.pathname.replace(/\/$/, "") === "/contact" ? <ContactHeader /> : (
+        <React.Suspense fallback={null}><PageMotion pathname={location.pathname} /></React.Suspense>
+      )}
       <RouteEffects />
       <PreviewBanner />
       <a
