@@ -371,3 +371,8 @@ export function usePageMotion(pathname) {
     { dependencies: [pathname], revertOnUpdate: true },
   );
 }
+
+export default function PageMotion({ pathname }) {
+  usePageMotion(pathname);
+  return null;
+}
