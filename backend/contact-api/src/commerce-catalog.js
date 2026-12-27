@@ -1,5 +1,6 @@
 // Intersection des présentations publiées, du registre et du catalogue public Core.
 import { config, readSecret } from "./config.js";
+import { subscribeBase } from "./client-space.js";
 import { getPool } from "./db.js";
 import { HttpError } from "./http.js";
 import { assembleCommerce, normalizeCatalog } from "../../../shared/commerceCatalog.js";
@@ -30,6 +31,37 @@ async function registry() {
   });
 }
 
+const words = (value, max = 50) => (Array.isArray(value) ? value.filter((x) => typeof x === "string" && x).slice(0, max) : []);
+const string = (value) => (typeof value === "string" ? value.trim() : "");
+const whole = (value) => (Number.isFinite(value) ? value : null);
+/**
+ * Champs ajoutés par Core 064 (offre sur mesure, modules, rubriques, licences). La mise en forme commune les ignore :
+ * ils sont repris ici tels que Core les donne, jamais complétés. Un Core plus ancien ne les envoie pas : ils restent absents.
+ */
+export function withOfferDetails(products, payload) {
+  const rows = new Map((Array.isArray(payload?.data) ? payload.data : []).map((p) => [p?.application, p]));
+  return products.map((product) => {
+    const raw = rows.get(product.application);
+    const features = new Map((raw?.features ?? []).map((f) => [f?.code, f]));
+    const offers = new Map((raw?.offers ?? []).map((o) => [o?.code, o]));
+    return {
+      ...product,
+      features: product.features.map((f) => {
+        const x = features.get(f.code);
+        if (!x?.category?.code) return f;
+        return { ...f, label: string(x.label) || f.name, summary: string(x.summary) || f.description, category: { code: string(x.category.code), name: string(x.category.name) }, position: whole(x.position) };
+      }),
+      offers: product.offers.map((o) => {
+        const x = offers.get(o.code);
+        if (!x?.offer_type) return o;
+        const priceOf = (p) => (x.prices ?? []).find((y) => y.interval === p.interval && (y.currency || "EUR") === p.currency)?.licenses;
+        return { ...o, offer_type: x.offer_type === "custom" ? "custom" : "fixed", highlighted: x.highlighted === true, per_license: x.per_license === true, requires: words(x.requires), excludes: words(x.excludes),
+          prices: o.prices.map((p) => { const l = priceOf(p); return { ...p, licenses: l && Number.isFinite(l.included) ? { included: l.included, extra_amount_cents: whole(l.extra_amount_cents) } : null }; }) };
+      }),
+    };
+  });
+}
+
 async function fetchCoreCatalog() {
   const base = config.coreApiUrl;
   if (!base) return assembleCommerce({ products: [], source: "unconfigured", reason: "CORE_API_URL absent", accountUrl: config.accountPublicUrl });
@@ -47,7 +79,7 @@ async function fetchCoreCatalog() {
     }
     const body = await res.json();
     return assembleCommerce({
-      products: normalizeCatalog(body),
+      products: withOfferDetails(normalizeCatalog(body), body),
       source: "core",
       accountUrl: config.accountPublicUrl,
     });
@@ -133,7 +165,7 @@ export async function handleCommerceCatalog(req, res, url) {
     return true;
   }
   const catalog = await publicCommerceCatalog();
-  const body = JSON.stringify({ data: catalog.products, source: catalog.source, reason: catalog.reason, account: catalog.account });
+  const body = JSON.stringify({ data: catalog.products, source: catalog.source, reason: catalog.reason, account: { ...catalog.account, subscribe_base: subscribeBase(catalog.account.url) } });
   res.writeHead(200, {
     "Content-Type": "application/json; charset=utf-8",
     "Cache-Control": "no-store",

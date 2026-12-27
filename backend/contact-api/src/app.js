@@ -5,7 +5,9 @@ import { handleAdminSite } from "./admin-site.js";
 import { handleCollect } from "./analytics.js";
 import { publishedCatalog } from "./site-content.js";
 import { handlePublicRoutes } from "./public-routes.js";
+import { handleClientSpace } from "./client-space.js";
 import { handleCommerceCatalog } from "./commerce-catalog.js";
+import { handleCommerceOffers } from "./commerce-offers.js";
 import { handleRender } from "./render.js";
 import { config } from "./config.js";
 import { getPool } from "./db.js";
@@ -161,7 +163,9 @@ export function createApp({ worker } = {}) {
         }
       }
       if (url.pathname === "/api/v1/collect") return await handleCollect(req, res, clientIp);
+      if (handleClientSpace(req, res, url)) return;
       if (await handleCommerceCatalog(req, res, url)) return;
+      if (await handleCommerceOffers(req, res, url, clientIp)) return;
       if (await handlePublicRoutes(req, res, url)) return;
       if (await handleRender(req, res, url)) return;
       if (url.pathname === "/api/contact-requests") {
