@@ -67,10 +67,11 @@ test("catalogue : champs de Core 064 repris sans rien inventer ; ancien Core inc
   const old = { data: [{ application: "atlas", name: "Atlas", features: [feature], offers: [offer] }] }, plain = normalizeCatalog(old);
   assert.deepEqual(catalog.withOfferDetails(plain, old), plain);
   const now = { data: [{ application: "atlas", name: "Atlas", features: [{ ...feature, label: "Fiches clients", summary: "Tout le suivi", category: { code: "ventes", name: "Ventes" }, position: 10 }],
-    offers: [{ ...offer, offer_type: "custom", highlighted: true, per_license: false, requires: [], excludes: ["x", 3], prices: [{ ...price, licenses: { included: 5, extra_amount_cents: 300 } }] }] }] };
+    offers: [{ ...offer, offer_type: "custom", highlighted: true, per_license: false, requires: [], excludes: ["x", 3], prices: [{ ...price, licenses: { included: 5, extra_amount_cents: 300 }, starting: { licenses: 5, excl_tax_cents: 1250, tax_cents: 250, incl_tax_cents: 1500 } }] }] }] };
   const [p] = catalog.withOfferDetails(normalizeCatalog(now), now);
   assert.deepEqual([p.features[0].label, p.features[0].category, p.features[0].position], ["Fiches clients", { code: "ventes", name: "Ventes" }, 10]);
   assert.deepEqual([p.offers[0].offer_type, p.offers[0].highlighted, p.offers[0].excludes, p.offers[0].prices[0].licenses], ["custom", true, ["x"], { included: 5, extra_amount_cents: 300 }]);
+  assert.equal(p.offers[0].prices[0].starting.incl_tax_cents, 1500);
 });
 test("espace client : fermé sans identifiant de connexion, puis réglages publics et liens de souscription du site", async () => {
   assert.equal((await call("/api/v1/public/espace-client/config.js")).text, "window.__CLIENT_SPACE_CONFIG__=null;\n"); assert.equal(space.subscribeBase("https://account.example.test"), "https://account.example.test");

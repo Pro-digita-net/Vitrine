@@ -54,9 +54,10 @@ export function withOfferDetails(products, payload) {
       offers: product.offers.map((o) => {
         const x = offers.get(o.code);
         if (!x?.offer_type) return o;
-        const priceOf = (p) => (x.prices ?? []).find((y) => y.interval === p.interval && (y.currency || "EUR") === p.currency)?.licenses;
+        const priceOf = (p) => (x.prices ?? []).find((y) => y.interval === p.interval && (y.currency || "EUR") === p.currency);
         return { ...o, offer_type: x.offer_type === "custom" ? "custom" : "fixed", highlighted: x.highlighted === true, per_license: x.per_license === true, requires: words(x.requires), excludes: words(x.excludes),
-          prices: o.prices.map((p) => { const l = priceOf(p); return { ...p, licenses: l && Number.isFinite(l.included) ? { included: l.included, extra_amount_cents: whole(l.extra_amount_cents) } : null }; }) };
+          prices: o.prices.map((p) => { const y = priceOf(p), l = y?.licenses, s = y?.starting; return { ...p,
+            starting: s && Number.isFinite(s.excl_tax_cents) ? { licenses: whole(s.licenses), excl_tax_cents: s.excl_tax_cents, tax_cents: whole(s.tax_cents), incl_tax_cents: whole(s.incl_tax_cents) } : null, licenses: l && Number.isFinite(l.included) ? { included: l.included, extra_amount_cents: whole(l.extra_amount_cents) } : null }; }) };
       }),
     };
   });
