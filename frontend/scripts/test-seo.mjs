@@ -21,4 +21,7 @@ for(const path of Object.keys(pages)){
 }
 const missing=await readFile(new URL('404.html',root),'utf8');assert(missing.includes('noindex,follow'));
 const sitemap=await readFile(new URL('sitemap.xml',root),'utf8');assert.equal((sitemap.match(/<loc>/g)||[]).length,Object.keys(pages).filter(p=>p!=='/souscrire').length);assert(!sitemap.includes('/souscrire'));
+for (const path of ['/tarifs','/comparer','/essai','/demonstration']) {
+  assert(!pages[path] && !sitemap.includes(path + '</loc>'), 'Ancienne page commerciale encore indexée ' + path);
+}
 console.log('SEO validé : '+titles.size+' pages, H1, titres uniques, canoniques, liens, partage, sitemap et 404.');

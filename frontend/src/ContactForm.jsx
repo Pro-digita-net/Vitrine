@@ -297,7 +297,21 @@ export default function ContactForm({ initialSubject = "" }) {
       <h2>{formText.title}</h2>
       <p className="form-intro">{formIntro(formText.intro)}</p>
       <section className="form-step">
-      <StepTitle number="01">{formText.stepSubject}</StepTitle>
+      <StepTitle number="01">{formText.stepContact}</StepTitle>
+      <div className="form-row">
+        <label><span className="field-label">Votre prénom <span className="required" aria-hidden="true">*</span></span><input name="given_name" autoComplete="given-name" value={form.given_name} onChange={update} required maxLength={80} disabled={sending} /></label>
+        <label><span className="field-label">Votre nom <span className="required" aria-hidden="true">*</span></span><input name="family_name" autoComplete="family-name" value={form.family_name} onChange={update} required maxLength={80} disabled={sending} /></label>
+      </div>
+      <div className="form-row">
+        <label><span className="field-label">Votre entreprise <small>(facultatif)</small></span><input name="company" autoComplete="organization" value={form.company} onChange={update} maxLength={150} disabled={sending} /></label>
+        <label><span className="field-label">Votre e-mail <span className="required" aria-hidden="true">*</span></span><input type="email" name="email" autoComplete="email" value={form.email} onChange={update} required maxLength={200} disabled={sending} /></label>
+      </div>
+      </section>
+      <div className="contact-trap" aria-hidden="true">
+        <label>Ne pas remplir ce champ<input name="website" tabIndex={-1} autoComplete="off" value={website} onChange={event => setWebsite(event.target.value)} /></label>
+      </div>
+      <section className="form-step">
+      <StepTitle number="02">{formText.stepSubject}</StepTitle>
       <label><span className="field-label">De quoi souhaitez-vous parler ? <span className="required" aria-hidden="true">*</span></span>
         <select name="topic" value={topic} onChange={updateTopic} required aria-describedby="subject-help" disabled={sending} data-empty={topic ? undefined : ""}>
           <option value="">Choisir un sujet</option>
@@ -316,20 +330,10 @@ export default function ContactForm({ initialSubject = "" }) {
         {form.subject ? (requiredFields.length ? `${requiredFields.length} question${requiredFields.length > 1 ? "s" : ""} essentielle${requiredFields.length > 1 ? "s" : ""} ci-dessous, le reste est facultatif.` : "Les précisions ci-dessous sont facultatives.") : family ? (topic === "Formations" ? "Les formations sont classées par thème. Choisissez celle qui vous intéresse pour afficher les questions." : "Les logiciels sont classés par usage. Choisissez celui qui vous intéresse pour afficher les questions.") : "Vous hésitez ? Choisissez « Autre besoin » et expliquez votre situation."}
       </p>
       </section>
-      <section className="form-step">
-      <StepTitle number="02">{formText.stepContact}</StepTitle>
-      <div className="form-row">
-        <label><span className="field-label">Votre prénom <span className="required" aria-hidden="true">*</span></span><input name="given_name" autoComplete="given-name" value={form.given_name} onChange={update} required maxLength={80} disabled={sending} /></label>
-        <label><span className="field-label">Votre nom <span className="required" aria-hidden="true">*</span></span><input name="family_name" autoComplete="family-name" value={form.family_name} onChange={update} required maxLength={80} disabled={sending} /></label>
-      </div>
-      <div className="form-row">
-        <label><span className="field-label">Votre entreprise <small>(facultatif)</small></span><input name="company" autoComplete="organization" value={form.company} onChange={update} maxLength={150} disabled={sending} /></label>
-        <label><span className="field-label">Votre e-mail <span className="required" aria-hidden="true">*</span></span><input type="email" name="email" autoComplete="email" value={form.email} onChange={update} required maxLength={200} disabled={sending} /></label>
-      </div>
-      </section>
-      <div className="contact-trap" aria-hidden="true">
-        <label>Ne pas remplir ce champ<input name="website" tabIndex={-1} autoComplete="off" value={website} onChange={event => setWebsite(event.target.value)} /></label>
-      </div>
+      {!form.subject && <section className="form-step">
+        <StepTitle number="03">Précisions et pièces jointes</StepTitle>
+        <p className="contact-question-help">Choisissez votre sujet pour afficher les questions correspondantes.</p>
+      </section>}
       {form.subject && <fieldset className="form-step contact-questions" key={form.subject}>
         <StepTitle number="03" as="legend">{schema.title}</StepTitle>
         <p className="contact-question-help">{schema.hint}</p>
@@ -341,9 +345,13 @@ export default function ContactForm({ initialSubject = "" }) {
             {withLayout(optionalFields).map(({ field, wide }) => <Question key={field.id} field={field} wide={wide} value={answers[field.id]} onChange={updateAnswer} disabled={sending} hideOptionalTag />)}
           </div>
         </details>}
+        <details className="contact-optional">
+          <summary>Pièces jointes par e-mail</summary>
+          <p>Pour joindre des fichiers, <a href={emailHref}>ouvrir la demande dans votre messagerie</a> et y ajouter vos documents. Le formulaire envoie uniquement le texte.</p>
+        </details>
       </fieldset>}
       <section className="form-step">
-      <StepTitle number={form.subject ? "04" : "03"}>{formText.stepMessage}</StepTitle>
+      <StepTitle number="04">{formText.stepMessage === "Votre message" ? "Validation et envoi" : formText.stepMessage}</StepTitle>
       <label><span className="field-label">Votre demande en quelques mots <span className="required" aria-hidden="true">*</span></span>
         <textarea name="message" rows={5} placeholder={form.subject === "Support IT" ? "Présentez votre entreprise, votre organisation actuelle et ce que vous attendez d’un support informatique." : "Présentez votre activité et ajoutez le contexte utile à votre demande."} value={form.message} onChange={update} required minLength={10} maxLength={5000} aria-describedby="message-help" disabled={sending} />
       </label>

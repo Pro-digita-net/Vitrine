@@ -1,10 +1,7 @@
 ﻿import React, { useEffect, useRef, useState } from "react";
 import { ArrowRight, Check } from "lucide-react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { accountOrigin, formatPrice, formatMoney, subscribeHref } from "../../shared/commerceCatalog.js";
-import { useCommerce, usePage } from "./cms.jsx";
-import { editorial } from "./Showcase.jsx";
-import { rich } from "./rich.jsx";
 import "./pricing.css";
 
 const endpoint = "/api/v1/public/catalog";
@@ -107,7 +104,10 @@ function Configure({ product, offer, interval, currency, account, onClose, choos
           Ajouter {missing.map(x => modules.find(m => m.code === x.code).name).join(", ")}
         </button>}
         {fresh && data.valid === true && product.subscribable && money(data.total, data.tax, currency) &&
-          <PathToAccount account={account} path={data.subscribe_path}>Souscrire</PathToAccount>}
+          <>
+            <PathToAccount account={account} path={data.subscribe_path}>Souscrire</PathToAccount>
+            {data.trial_days > 0 && data.subscribe_path && <PathToAccount account={account} path={data.subscribe_path + "&trial=true"}>Commencer l’essai</PathToAccount>}
+          </>}
         {recommended && <div className="suggestion"><p>{recommended.message}</p>
           <strong>{recommended.name} · {money(recommended.total, data.tax, currency)}</strong>
           <button className="rate-link" onClick={() => choose({...recommended, tax:data.tax})}>Choisir {recommended.name}</button></div>}
@@ -121,6 +121,9 @@ function Matrix({ offers, groups }) {
   const [filter, setFilter] = useState("");
   const query = filter.toLocaleLowerCase("fr").trim();
   const shown = groups.map(g => ({ ...g, rows: g.rows.filter(row => (row.name + " " + g.name).toLocaleLowerCase("fr").includes(query)) })).filter(g => g.rows.length);
+  useEffect(() => {
+    if (groups.length && window.location.hash === "#comparatif") document.getElementById("comparatif")?.scrollIntoView();
+  }, [Boolean(groups.length)]);
   if (!groups.length) return null;
   return <section className="matrix" id="comparatif">
     <h2>Comparer les fonctionnalités</h2>
@@ -152,7 +155,7 @@ function fallbackGroups(product, plans) {
   })) }].filter(g => g.rows.length);
 }
 
-function ProductPricing({ product, account, compare }) {
+export function ProductPricing({ product, account }) {
   const plans = product.offers.filter(o => o.kind !== "option");
   const currencies = [...new Set(plans.flatMap(o => o.prices.map(p => p.currency)))];
   const [unit, setUnit] = useState("");
@@ -184,9 +187,8 @@ function ProductPricing({ product, account, compare }) {
   </div>;
   const matrix = <Matrix key={product.application} groups={groups} offers={plans} />;
   return <>
-    <div className="rate-top"><h2><Link to={"/logiciels/" + product.application}>{product.name}</Link></h2>{filters}</div>
+    <div className="rate-top"><h2>Les offres <em>{product.name}</em></h2>{filters}</div>
     {result.failed && !result.busy && plans.some(o => o.offer_type) && <p role="status">Comparatif détaillé indisponible. <button className="rate-link" onClick={() => setRetry(retry+1)}>Réessayer</button></p>}
-    {compare && matrix}
     <div className="rate-list" aria-label="Offres" role="region">
       {plans.map(offer => {
         const detail = published.find(o => o.code === offer.code);
@@ -215,6 +217,7 @@ function ProductPricing({ product, account, compare }) {
           </div>
           <div>{selected && <span>Votre choix · {quantity} licence{quantity>1?"s":""}</span>}
             {purchasable && (!custom || selected) && <a className="rate-action" aria-label={"Souscrire à "+offer.name} href={subscribeHref({account, application:product.application,plan:offer.code,interval,currency,quantity})}>Souscrire <ArrowRight size={18}/></a>}
+            {purchasable && !custom && trial > 0 && <a className="rate-link" href={subscribeHref({account, application:product.application,plan:offer.code,interval,currency,quantity,trial:true})}>Essayer {offer.name}</a>}
             {purchasable && (custom || from) && <button className={custom ? "rate-action" : "rate-link"} onClick={() => selectPlan(offer.code)}>{custom ? "Configurer" : "Ajuster les licences"}</button>}
             {price && price.starting === null && <Link className="rate-link" to={"/contact?solution="+encodeURIComponent(product.name)}>Demander un devis</Link>}
           </div>
@@ -225,25 +228,6 @@ function ProductPricing({ product, account, compare }) {
       <Configure key={configured.code + currency} product={product} account={account} offer={configured} currency={currency} interval={interval}
         onClose={() => selectPlan("")} choose={r => {setPicked(r);selectPlan("");}} />
     </div>}
-    {!compare && matrix}
+    {groups.length ? matrix : <div id="comparatif" role="status">{result.busy ? "Chargement du comparatif…" : "Comparatif indisponible."}</div>}
   </>;
-}
-
-export function Pricing({ compare = false, children }) {
-  const commerce = useCommerce();
-  const [params, setParams] = useSearchParams();
-  const slug = compare ? "comparer" : "tarifs";
-  const { heading } = usePage(slug).sections;
-  const hero = editorial(slug,"heading",heading,{ title:compare ? "Comparer les *offres.*" : "Nos *tarifs.*", text:"" });
-  const product = commerce.products.find(p => p.application === params.get("logiciel")) || commerce.products[0];
-  return <section className="container rates">
-    <h1>{rich(hero.title)}</h1>{hero.text && <p>{rich(hero.text)}</p>}
-    {children}
-    {commerce.source === "core" && product && <>
-      {commerce.products.length > 1 && <label>Logiciel <select value={product.application} onChange={e => setParams({logiciel:e.target.value})}>
-        {commerce.products.map(p => <option key={p.application} value={p.application}>{p.name}</option>)}
-      </select></label>}
-      <ProductPricing key={product.application} product={product} account={commerce.account} compare={compare}/>
-    </>}
-  </section>;
 }

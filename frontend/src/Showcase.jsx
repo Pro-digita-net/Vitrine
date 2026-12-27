@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { ArrowDown, ArrowRight, ArrowUpRight, ChevronLeft, ChevronRight, X } from "lucide-react";
 import { definitionFor, readContent, safeHref, SITE_SLUG } from "../../shared/siteContent.js";
 import { services as originals } from "../../shared/data.js";
-import { imageSrc, useCatalog, useCommerce, usePage, useSite } from "./cms.jsx";
+import { publicCopy, imageSrc, useCatalog, useCommerce, usePage, useSite } from "./cms.jsx";
 import { rich } from "./rich.jsx";
 import { PresentationLink } from "./PresentationChoice.jsx";
 
@@ -58,33 +58,51 @@ export function Opening() {
   </section>;
 }
 
-function ProductView({ product, presentation }) {
+export function ServiceShortcuts() {
+  const { services } = useCatalog();
+  const links = [["creation-web","Création web"],["conseil-it","Conseil IT & Formation"],["support-it","Support & Assistance IT"]]
+    .filter(([id]) => services.some(s => s.id === id));
+  return links.length ? <nav className="service-shortcuts" aria-label="Accès direct aux prestations">
+    <div className="shell">{links.map(([id,label]) => <Link key={id} to={"/expertises/"+id}>{label}<ArrowUpRight aria-hidden="true" /></Link>)}</div>
+  </nav> : null;
+}
+
+export function commercialText(presentation, product) {
+  const cms = publicCopy(presentation || {});
+  const core = publicCopy(product);
+  return cms.description || cms.tagline || core.tagline || core.description || product.features?.map(f => f.name).filter(Boolean).slice(0,3).join(" · ") || "";
+}
+
+export function ProductView({ product, presentation, detail = false }) {
   const modal = useRef(null);
   const atlas = product.application === "atlas";
-  const media = presentation?.image || presentation?.gallery?.find(item => item.src)?.src;
+  const [slide, setSlide] = useState(0);
+  const pictures = [presentation?.image, ...(presentation?.gallery || []).map(item => item.src)].filter(Boolean);
+  const media = pictures[slide] || pictures[0];
   const demo = !media && atlas;
   const src = media || (demo ? "/assets/atlas-demo.png" : "");
-  const alt = demo ? "Démonstration Atlas CRM, ventes signées, opportunités et agenda du jour" : presentation?.imageAlt || product.name;
+  const caption = presentation?.gallery?.find(item => item.src === media)?.caption;
+  const alt = demo ? "Démonstration Atlas CRM, ventes signées, opportunités et agenda du jour" : caption || presentation?.imageAlt || product.name;
   const offers = product.offers.filter(o => o.kind !== "option");
   const trial = offers[0]?.trial_days;
-  const description = presentation?.tagline || product.tagline || product.description || presentation?.description;
+  const description = commercialText(presentation,product);
+  const title = product.name === "Atlas CRM" ? <>Atlas <em>CRM</em></> : product.name;
+  const path = "/logiciels/" + product.application;
   return <div className={src ? "shell show" : "shell show no-picture"}>
     <div>
-      <div className="label">Logiciel ProDigital</div>
-      <h2>{product.name === "Atlas CRM" ? <>Atlas <em>CRM</em></> : product.name}</h2>
+      {detail ? <h1>{title}</h1> : <h3>{title}</h3>}
       {description && <p>{description}</p>}
-      {offers.length > 0 && <Link className="btn" to={"/tarifs?logiciel=" + encodeURIComponent(product.application)}>Voir les tarifs <ArrowRight /></Link>}
+      {offers.length > 0 && <Link className="btn" to={path+"#tarifs"}>Voir les tarifs <ArrowRight /></Link>}
       {trial > 0 && offers.every(o => o.trial_days === trial) && <small>Essai de {trial} jour{trial > 1 ? "s" : ""}</small>}
-      <PresentationLink className="discover" address={presentation?.presentationUrl}
-        to={presentation ? "/solutions/" + presentation.id : "/logiciels/" + product.application}>
-        Découvrir {product.name} <ArrowUpRight />
-      </PresentationLink>
+      {detail ? <a className="discover" href="#demonstration">Démonstration <ArrowDown /></a> :
+        <Link className="discover" to={path}>Découvrir {product.name} <ArrowUpRight /></Link>}
     </div>
     {src && <figure>
       <button className="enlarge" aria-label={"Agrandir la capture de " + product.name} onClick={() => modal.current.showModal()}>
         <img src={src} alt={alt} loading="lazy" decoding="async" />
       </button>
-      <figcaption>{demo ? "Données de démonstration" : product.name}
+      <figcaption>{demo ? "Données de démonstration" : caption || product.name}
+        {pictures.length > 1 && <button onClick={() => setSlide((slide+1)%pictures.length)}>Capture suivante <ChevronRight /></button>}
         <button onClick={() => modal.current.showModal()}>Agrandir <ArrowUpRight /></button>
       </figcaption>
       <dialog ref={modal} aria-label={alt} onClick={e => { if (e.target === modal.current) modal.current.close(); }}>
@@ -115,6 +133,7 @@ export function SoftwareShowcase() {
       const end = e.changedTouches[0], dx = end.clientX - start.clientX;
       if (Math.abs(dx) > 60 && Math.abs(dx) > 2 * Math.abs(end.clientY - start.clientY)) change(dx < 0 ? 1 : -1);
     }}>
+    <h2 className="shell software-heading">Nos logiciels <em>ProDigital</em></h2>
     {multi && <div className="shell switcher">
       <button aria-label="Logiciel précédent" onClick={() => change(-1)}><ChevronLeft /></button>
       <span aria-live="polite" aria-atomic="true">{product.name} · {index + 1} / {items.length}</span>

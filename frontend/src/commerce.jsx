@@ -1,25 +1,23 @@
-import { Pricing } from "./Pricing.jsx";
-import { PresentationLink } from "./PresentationChoice.jsx";
-import React, { useMemo } from "react";
-import { Link, useParams, useSearchParams } from "react-router-dom";
-import { ArrowRight, ArrowUpRight, Check } from "lucide-react";
+import { ProductPricing } from "./Pricing.jsx";
+import { commercialText, ProductView, Invitation } from "./Showcase.jsx";
+import React from "react";
+import { Link, Navigate, useLocation, useParams, useSearchParams } from "react-router-dom";
+import { ArrowRight, ArrowUpRight, ArrowDown, Check } from "lucide-react";
 import { useCatalog, useCommerce, usePage, useSite } from "./cms.jsx";
 import { rich } from "./rich.jsx";
 import { safeHref } from "../../shared/siteContent.js";
 import {
-  demoProducts,
   findOffer,
   findProduct,
   formatPrice,
   offerPriceLabel,
   productPriceLabel,
   subscribeHref,
-  trialOffers,
 } from "../../shared/commerceCatalog.js";
 
 // Account ne lit actuellement que les périodicités mensuelle et annuelle.
 const supported = price => ["month", "year"].includes(price?.interval) && price.billing_model !== "custom" && price.starting !== null;
-const firstPrice = offer => offer.prices.find(supported);
+
 
 function Arrow() {
   return <ArrowUpRight size={18} aria-hidden="true" />;
@@ -100,28 +98,26 @@ function CatalogState({ commerce, empty }) {
   );
 }
 
-function CommerceNav() {
-  return (
-    <nav className="commerce-nav" aria-label="Parcours commercial">
-      <Link to="/logiciels">Logiciels</Link>
-      <Link to="/tarifs">Tarifs</Link>
-      <Link to="/comparer">Comparer</Link>
-      <Link to="/demonstration">Démonstration</Link>
-      <Link to="/essai">Essai</Link>
-    </nav>
-  );
+const destinations = { tarifs:"tarifs", comparer:"comparatif", demonstration:"demonstration", essai:"tarifs" };
+
+export function LegacyCommerce() {
+  const { pathname, search } = useLocation();
+  const params = new URLSearchParams(search);
+  params.set("section", pathname.split("/")[1]);
+  return <Navigate replace to={"/logiciels?" + params} />;
 }
 
-function ProductCard({ product }) {
+function ProductCard({ product, fragment }) {
+  const presentation = useCatalog().products.find(p => p.application === product.application);
+  const description = commercialText(presentation, product);
   return (
-    <Link className="commerce-card" to={`/logiciels/${product.application}`}>
+    <Link className="commerce-card" to={`/logiciels/${product.application}${fragment}`}>
       <div className="product-meta">
         {product.category && <span className="category-label">{product.category}</span>}
         <span className="availability price"><i />{productPriceLabel(product)}</span>
       </div>
       <h2>{product.name}</h2>
-      {product.tagline && <p className="commerce-tagline">{product.tagline}</p>}
-      {product.description && <p>{product.description}</p>}
+      {description && <p>{description}</p>}
       <span className="text-link">Voir les offres <ArrowRight size={16} /></span>
     </Link>
   );
@@ -175,6 +171,12 @@ function PublicPacks({ commerce }) {
 export function CommerceCatalog() {
   const commerce = useCommerce();
   const { heading, empty } = usePage("logiciels").sections;
+  const [params] = useSearchParams();
+  const section = params.get("section");
+  const fragment = Object.hasOwn(destinations,section) ? "#" + destinations[section] : "";
+  const requested = params.get("logiciel") || params.get("application");
+  const selected = requested ? findProduct(commerce.products,requested) : commerce.products.length === 1 && commerce.products[0];
+  if (fragment && selected) return <Navigate replace to={"/logiciels/" + selected.application + fragment} />;
   return (
     <>
       <Breadcrumb items={[{ label: { crumb: "logiciels" } }]} />
@@ -182,12 +184,12 @@ export function CommerceCatalog() {
         <Eyebrow number="CATALOGUE">{heading.eyebrow}</Eyebrow>
         <h1>{rich(heading.title)}</h1>
         <p>{rich(heading.text)}</p>
-        <CommerceNav />
+
       </section>
       <section className="container catalog-content">
         {commerce.source === "core" && commerce.products.length ? (
           <div className="commerce-grid">
-            {commerce.products.map((product) => <ProductCard product={product} key={product.application} />)}
+            {commerce.products.map((product) => <ProductCard product={product} fragment={fragment} key={product.application} />)}
           </div>
         ) : (
           <CatalogState commerce={commerce} empty={empty} />
@@ -205,6 +207,12 @@ export function CommerceDetail() {
   const presentation = useCatalog().products.find(p => p.application === application);
   const { hero } = usePage("logiciel-detail").sections;
   const product = findProduct(commerce.products, application);
+  const { hash } = useLocation();
+  React.useEffect(() => {
+    if (!product || !hash) return;
+    const target = document.getElementById(hash.slice(1));
+    if (target) target.scrollIntoView();
+  }, [hash, Boolean(product)]);
   if (!product) return commerce.source === "core" ? <Missing /> : (
     <>
       <Breadcrumb items={[{ label: { crumb: "logiciels" }, to: "/logiciels" }, { label: "Logiciel" }]} />
@@ -215,181 +223,41 @@ export function CommerceDetail() {
       </section>
     </>
   );
-  const offers = product.offers.filter((offer) => offer.kind !== "option");
-  const options = product.offers.filter((offer) => offer.kind === "option");
-  return (
-    <>
-      <Breadcrumb items={[{ label: { crumb: "logiciels" }, to: "/logiciels" }, { label: product.name }]} />
-      <section className="container product-detail-hero">
-        <div>
-          <div className="product-meta detail-meta">
-            {product.category && <span className="category-label">{product.category}</span>}
-            <span className="availability price"><i />{productPriceLabel(product)}</span>
-          </div>
-          <h1>{product.name}</h1>
-          {product.tagline && <h2><em>{product.tagline}</em></h2>}
-          {product.description && <p>{product.description}</p>}
-          <div className="commerce-actions">
-            {product.demo_url && <Button to={product.demo_url} secondary>{hero.demoLabel}</Button>}
-            <Button to={`/contact?solution=${encodeURIComponent(product.name)}`} secondary>{hero.contactLabel}</Button>
-          </div>
-          {presentation && <p><PresentationLink address={presentation.presentationUrl} className="quiet-link" to={"/solutions/" + presentation.id}>Présentation et ressources <Arrow /></PresentationLink></p>}
-          {product.docs_url && <p><a className="quiet-link" href={product.docs_url} target="_blank" rel="noopener noreferrer">Documentation <ArrowUpRight size={16} /></a></p>}
-        </div>
-        {(presentation?.logoUrl || product.logo_url) && <img className="detail-visual" src={presentation?.logoUrl || product.logo_url} alt="" />}
-      </section>
-      {product.features.length > 0 && (
-        <section className="container section">
-          <h2>Fonctionnalités déclarées</h2>
-          <ul className="questions-list">
-            {product.features.map((feature) => (
-              <li key={feature.code}><Check aria-hidden="true" /><span>{feature.name}{feature.description ? ` — ${feature.description}` : ""}</span></li>
-            ))}
-          </ul>
-        </section>
-      )}
-      <section className="container section">
-        <div className="section-heading split">
-          <h2>{hero.offersTitle}</h2>
-          <Link className="quiet-link" to={`/comparer?logiciel=${encodeURIComponent(product.application)}`}>Comparer les offres <Arrow /></Link>
-        </div>
-        {offers.length ? (
-          <div className="commerce-offers">
-            {offers.map((offer) => (
-              <article className="commerce-offer" key={offer.code}>
-                <h3>{offer.name}</h3>
-                {offer.description && <p>{offer.description}</p>}
-                <p className="expertise-price">{offerPriceLabel(offer)}</p>
-                {offer.trial_days ? <p>Essai publié : {offer.trial_days} jour{offer.trial_days > 1 ? "s" : ""}.</p> : null}
-                {offer.min_licenses || offer.max_licenses ? (
-                  <p>Licences : {[offer.min_licenses && `minimum ${offer.min_licenses}`, offer.max_licenses && `maximum ${offer.max_licenses}`].filter(Boolean).join(", ")}.</p>
-                ) : null}
-                {offer.conditions && <p>{offer.conditions}</p>}
-                <ul className="commerce-price-list">
-                  {offer.prices.map((price, i) => <li key={`${offer.code}-${i}`}>{formatPrice(price)}</li>)}
-                </ul>
-                {product.subscribable && firstPrice(offer) && <div className="commerce-actions">
-                  {offer.offer_type === "custom" ? <Button to={"/tarifs?logiciel="+encodeURIComponent(product.application)}>Configurer</Button> :
-                  <Button to={subscribeHref({ account: commerce.account, application: product.application, plan: offer.code, interval: firstPrice(offer)?.interval, currency: firstPrice(offer)?.currency, trial: false })}>{hero.subscribeLabel}</Button>}
-                  {offer.trial_days ? <Button secondary to={subscribeHref({ account: commerce.account, application: product.application, plan: offer.code, interval: firstPrice(offer)?.interval, currency: firstPrice(offer)?.currency, trial: true })}>{hero.trialLabel}</Button> : null}
-                </div>}
-              </article>
-            ))}
-          </div>
-        ) : (
-          <p>Aucune offre publique n’est publiée pour ce logiciel.</p>
-        )}
-        {options.length > 0 && (
-          <div className="commerce-options">
-            <h3>Options publiées</h3>
-            <ul className="questions-list">
-              {options.map((option) => <li key={option.code}><Check aria-hidden="true" /><span>{option.name} — {offerPriceLabel(option)}</span></li>)}
-            </ul>
-          </div>
-        )}
-      </section>
-      <ContactBand />
-    </>
-  );
-}
-
-export function PricingPage({ compare = false }) {
-  const commerce = useCommerce();
-  const { empty } = usePage("logiciels").sections;
+  const features = product.features.map(f => <li key={f.code}>
+    <Check aria-hidden="true" /><div>{f.name}{(f.summary || f.description) && <small>{f.summary || f.description}</small>}</div>
+  </li>);
+  const contact = "/contact?solution=" + encodeURIComponent(product.name);
   return <>
-    <Breadcrumb items={[{ label: { crumb: compare ? "comparer" : "tarifs" } }]} />
-    <Pricing compare={compare}>
-      <CommerceNav />
-      <CatalogState commerce={commerce} empty={empty} />
-    </Pricing>
-    <ContactBand />
+    <Breadcrumb items={[{ label: { crumb: "logiciels" }, to: "/logiciels" }, { label: product.name }]} />
+    <div className="pd">
+      <section className="atlas software-detail">
+        <ProductView detail product={product} presentation={presentation} />
+      </section>
+      <section className="shell software-demo" id="demonstration">
+        <div>
+          <h2>Découvrir <em>{product.name}</em></h2>
+          <a className="btn" href={product.demo_url || contact}>{product.demo_url ? hero.demoLabel : "Demander une démonstration"} <Arrow /></a>
+          {product.docs_url && <a href={product.docs_url}>Documentation <Arrow /></a>}
+          {presentation && (presentation.presentationUrl || presentation.links?.length > 0 || presentation.features?.length > 0 || presentation.appUrl) &&
+            <Link to={"/solutions/"+presentation.id}>Présentation et ressources <Arrow /></Link>}
+          {product.offers.some(o => o.kind !== "option") && product.features.length > 0 && <a href="#comparatif">Comparer les offres <ArrowDown /></a>}
+          <Link to={contact}>{hero.contactLabel} <Arrow /></Link>
+        </div>
+        {product.features.length > 0 && <div>
+          <h3>Fonctionnalités</h3>
+          <ul>{features.slice(0,4)}</ul>
+          {features.length > 4 && <details>
+            <summary>Toutes les fonctionnalités ({features.length})</summary>
+            <ul>{features.slice(4)}</ul>
+          </details>}
+        </div>}
+      </section>
+    </div>
+    <section className="container rates" id="tarifs" aria-label="Tarifs et comparaison">
+      <ProductPricing key={application} product={product} account={commerce.account} />
+    </section>
+    <div className="pd"><Invitation /></div>
   </>;
-}
-
-export function ComparePage() {
-  return <PricingPage compare />;
-}
-
-export function DemoPage() {
-  const commerce = useCommerce();
-  const { heading } = usePage("demonstration").sections;
-  const { empty } = usePage("logiciels").sections;
-  const withDemo = demoProducts(commerce.products);
-  return (
-    <>
-      <Breadcrumb items={[{ label: { crumb: "demonstration" } }]} />
-      <section className="container page-heading catalog-heading">
-        <Eyebrow number="DÉMONSTRATION">{heading.eyebrow}</Eyebrow>
-        <h1>{rich(heading.title)}</h1>
-        <p>{rich(heading.text)}</p>
-        <CommerceNav />
-      </section>
-      <section className="container catalog-content">
-        {commerce.source !== "core" ? (
-          <CatalogState commerce={commerce} empty={empty} />
-        ) : (
-          <div className="commerce-grid">
-            {commerce.products.map((product) => (
-              <article className="commerce-card" key={product.application}>
-                <h2>{product.name}</h2>
-                {product.description && <p>{product.description}</p>}
-                {product.demo_url ? (
-                  <a className="button" href={product.demo_url} target="_blank" rel="noopener noreferrer">Ouvrir la démonstration <Arrow /></a>
-                ) : (
-                  <Button to={`/contact?solution=${encodeURIComponent(product.name)}`} secondary>Demander une démonstration</Button>
-                )}
-              </article>
-            ))}
-            {!commerce.products.length && <CatalogState commerce={commerce} empty={empty} />}
-            {commerce.products.length > 0 && !withDemo.length && <p>Aucune adresse de démonstration n’est publiée. Vous pouvez demander une démonstration via le formulaire de contact.</p>}
-          </div>
-        )}
-      </section>
-      <ContactBand />
-    </>
-  );
-}
-
-export function TrialPage() {
-  const commerce = useCommerce();
-  const { heading } = usePage("essai").sections;
-  const { empty } = usePage("logiciels").sections;
-  const rows = trialOffers(commerce.products.filter(p => p.subscribable)).filter(({ offer }) => firstPrice(offer));
-  return (
-    <>
-      <Breadcrumb items={[{ label: { crumb: "essai" } }]} />
-      <section className="container page-heading catalog-heading">
-        <Eyebrow number="ESSAI">{heading.eyebrow}</Eyebrow>
-        <h1>{rich(heading.title)}</h1>
-        <p>{rich(heading.text)}</p>
-        <CommerceNav />
-      </section>
-      <section className="container catalog-content">
-        {commerce.source === "core" && rows.length ? (
-          <div className="commerce-grid">
-            {rows.map(({ product, offer }) => (
-              <article className="commerce-card" key={`${product.application}-${offer.code}`}>
-                <p className="category-label">{product.name}</p>
-                <h2>{offer.name}</h2>
-                <p>Durée d’essai publiée : {offer.trial_days} jour{offer.trial_days > 1 ? "s" : ""}.</p>
-                <p className="expertise-price">{offerPriceLabel(offer)}</p>
-                <Button to={subscribeHref({ account: commerce.account, application: product.application, plan: offer.code, interval: firstPrice(offer)?.interval, currency: firstPrice(offer)?.currency, trial: true })}>Poursuivre l’essai</Button>
-              </article>
-            ))}
-          </div>
-        ) : commerce.source === "core" ? (
-          <div className="empty-state">
-            <h2>Aucun essai n’est publié pour le moment.</h2>
-            <p>Une offre n’apparaît ici que si une durée d’essai a été publiée dans le catalogue.</p>
-            <Button to="/logiciels">Voir les logiciels</Button>
-          </div>
-        ) : (
-          <CatalogState commerce={commerce} empty={empty} />
-        )}
-      </section>
-      <ContactBand />
-    </>
-  );
 }
 
 export function SubscribePage() {
@@ -425,7 +293,7 @@ export function SubscribePage() {
           {trial && offer?.trial_days ? <p><strong>Essai publié :</strong> {offer.trial_days} jour{offer.trial_days > 1 ? "s" : ""}.</p> : null}
           {trial && offer && !offer.trial_days ? <p>Aucune durée d’essai n’est publiée pour cette offre.</p> : null}
         </div>
-        {!product?.subscribable || !price || !offer || offer.kind === "option" || (trial && !offer.trial_days) ? <Link className="quiet-link" to="/tarifs">Consulter les offres disponibles</Link> : commerce.account.ready ? (
+        {!product?.subscribable || !price || !offer || offer.kind === "option" || (trial && !offer.trial_days) ? <Link className="quiet-link" to="/logiciels">Consulter les offres disponibles</Link> : commerce.account.ready ? (
           <>
             <p>{rich(heading.accountReady)}</p>
             {external ? <a className="button" href={href}>{heading.continueLabel} <Arrow /></a> : <Button to={href}>{heading.continueLabel}</Button>}

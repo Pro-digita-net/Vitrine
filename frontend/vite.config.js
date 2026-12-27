@@ -16,6 +16,21 @@ function sameRoutesAsNginx() {
   const routeStatus = (path) => fetch(`${api}/api/v1/public/route-check?path=${encodeURIComponent(path)}`).then((r) => r.status).catch(() => 0);
   const handler = async (req, res, next) => {
     const path = (req.url || "/").split("?")[0];
+    const old = /^\/(tarifs|comparer|demonstration|essai)\/?$/.exec(path);
+    if (old) {
+      const params = new URL(req.url, "http://localhost").searchParams;
+      params.set("section",old[1]);
+      res.writeHead(308, { Location: "/logiciels?" + params });
+      return res.end();
+    }
+    if (path === "/sitemap.xml" && vite) {
+      // The local API may still run an earlier revision of the shared page registry.
+      const sitemap = await fetch(api + "/api/v1/public/sitemap.xml").catch(() => null);
+      if (!sitemap?.ok) return next();
+      const xml = (await sitemap.text()).replace(/<url><loc>[^<]+\/(tarifs|comparer|demonstration|essai)<\/loc><\/url>/g, "");
+      res.setHeader("Content-Type","application/xml; charset=utf-8");
+      return res.end(xml);
+    }
     if (path === "/healthz") {
       res.setHeader("Content-Type", "text/plain");
       res.end("ok\n");

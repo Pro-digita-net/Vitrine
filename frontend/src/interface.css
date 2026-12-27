@@ -2,8 +2,6 @@
 .header .header-inner { width:min(89%,1320px); gap:18px }
 .header .nav { gap:clamp(14px,1.7vw,32px) }
 .header .brand { font-size:clamp(23px,2vw,30px);font-weight:470 }
-.header-inner > .button { background:none;border-radius:0;color:var(--ink);border-bottom:1px solid;min-height:44px;padding:0 3px;font-size:16px }
-.header .button svg { color:var(--blue) }
 .account-entry {display:flex;align-items:center;gap:8px;min-height:44px;font-size:15px;white-space:nowrap}
 .account-entry:hover {color:#2148d5}
 .contact-page .contact-form select[data-empty] {color:#42525e}
@@ -42,11 +40,8 @@
 @media(max-width:1150px){
   .header .header-inner { width:92% }
   .header .nav-tag { display:none }
-  .header-inner > .button { display:none }
-  .header .nav .mobile-contact { display:block }
 }
 @media(min-width:681px) and (max-width:970px){
-  .account-entry span { position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden }
   .account-entry { justify-content:center;min-width:44px }
   .header .nav { gap:12px;font-size:13px }
   .header .header-inner { width:95%;gap:8px }
@@ -68,9 +63,53 @@
   .header .nav.open {gap:4px}
 }
 @media(max-width:405px){
- .account-entry span { position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden }
- .account-entry {width:44px;justify-content:center}
 }
 @media(prefers-reduced-motion:reduce){
  .pd *,.pd *::after,.pd *::before {transition:none!important;animation:none!important}
 }
+.header .account-entry {border-radius:40px;padding:0 20px;background:var(--blue);color:white;font-weight:500;justify-content:center}
+.header .account-entry:hover {background:var(--navy)}
+.pd .service-shortcuts {background:var(--navy);color:white}
+.pd .service-shortcuts .shell {display:flex;align-items:center;justify-content:space-between;padding-block:14px;border-bottom:1px solid #ffffff36}
+.pd .service-shortcuts a {gap:clamp(8px,2vw,32px);font-size:clamp(16px,1.4vw,22px)}
+.pd .service-shortcuts svg {color:var(--lime);width:18px}
+.pd .service-shortcuts a:is(:hover,:focus-visible) {color:var(--lime);outline-color:var(--lime)}
+.pd .atlas .software-heading {font-size:clamp(39px,5.4vw,82px);padding-top:clamp(40px,5.2vw,80px)}
+.pd .software-heading em {color:var(--lime)}
+.pd .software-heading ~ .show {padding-top:clamp(30px,3vw,54px)}
+.pd .show :is(h1,h3) {font-size:clamp(40px,4.6vw,72px);line-height:1.04;font-weight:440;margin:0 0 20px;letter-spacing:-.04em;grid-column:1;overflow-wrap:anywhere}
+.pd .show h1 {font-size:clamp(50px,5.6vw,86px)}
+.pd .invitation .call {padding-block:clamp(34px,3.8vw,60px)}
+.pd .invitation h2 {font-size:clamp(43px,5.4vw,80px);margin-bottom:12px}
+.pd .software-demo {display:grid;grid-template-columns:42% 52%;gap:6%;padding-block:clamp(40px,5vw,84px)}
+.software-demo h2 {font-size:clamp(38px,4vw,66px);margin-bottom:28px}
+.pd .software-demo .btn {margin-bottom:14px;background:var(--lime);color:var(--navy)}
+.software-demo h3 {font-size:26px;font-weight:500;margin-bottom:12px}
+.software-demo ul {list-style:none;padding:0;margin:0}
+.software-demo li {display:flex;gap:12px;border-top:1px solid #10202b33;padding:12px 0}
+.software-demo li svg {color:var(--blue)}
+.software-demo small {display:block;color:#40505b;font-size:15px}
+#tarifs,#demonstration,#comparatif {scroll-margin-top:100px}
+.rates#tarifs {padding-top:0;border-top:1px solid #10202b44}
+.rates .rate-top em {font-family:Editorial,Georgia,serif;color:var(--blue)}
+.config .rate-action+.rate-action {margin-top:10px;background:var(--navy);color:white}
+@media(max-width:760px){
+ .header .account-entry {padding:0 13px;font-size:14px}
+ .pd .service-shortcuts .shell {display:block;padding-block:6px}
+ .pd .service-shortcuts a {width:100%;justify-content:space-between}
+ .pd .service-shortcuts a+a {border-top:1px solid #ffffff26}
+ .pd .software-demo {display:block}
+ .software-demo h3 {margin-top:24px}
+}
+@media(max-width:420px){
+ .header .account-entry svg {display:none}
+ .header .header-inner {gap:5px;width:94%}
+ .header .brand {font-size:19px}
+ .header .account-entry {padding:0 10px}
+}
+.software-demo summary {padding-block:14px;cursor:pointer;color:#2148d5;min-height:44px}
+.software-demo summary:hover {text-decoration:underline}
+.pd .show figcaption {flex-wrap:wrap}
+.rates .matrix-scroll {max-height:70vh;overscroll-behavior-x:contain}
+.rates .matrix thead th {position:sticky;top:0;background:#f8f7f2;z-index:2}
+.rates .matrix thead th:first-child {z-index:3}

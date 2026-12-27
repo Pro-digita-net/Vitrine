@@ -348,8 +348,8 @@ function CatalogList({ collection, cat }) {
 }
 
 /** Cibles d'affichage d'une question FAQ et liens vers les prestations : cases à cocher sur les contenus du site. */
-const TARGET_PAGES = [["page:accueil", "Accueil"], ["page:studio", "Le studio"], ["page:expertises", "Expertises"], ["page:formations", "Formations (catalogue)"], ["page:solutions", "Logiciels (catalogue)"], ["page:logiciels", "Logiciels (catalogue commercial)"], ["page:tarifs", "Tarifs"], ["page:comparer", "Comparer les offres"], ["page:demonstration", "Démonstrations"], ["page:essai", "Essais"], ["page:souscrire", "Souscription"], ["page:realisations", "Réalisations"], ["page:contact", "Contact"]];
-const TARGET_PATHS = { accueil: "/", studio: "/studio", expertises: "/expertises", formations: "/formations", solutions: "/solutions", logiciels: "/logiciels", tarifs: "/tarifs", comparer: "/comparer", demonstration: "/demonstration", essai: "/essai", souscrire: "/souscrire", realisations: "/realisations", contact: "/contact" };
+const TARGET_PAGES = [["page:accueil", "Accueil"], ["page:studio", "Le studio"], ["page:expertises", "Expertises"], ["page:formations", "Formations (catalogue)"], ["page:solutions", "Logiciels (catalogue)"], ["page:logiciels", "Logiciels (catalogue commercial)"], ["page:souscrire", "Souscription"], ["page:realisations", "Réalisations"], ["page:contact", "Contact"]];
+const TARGET_PATHS = { accueil: "/", studio: "/studio", expertises: "/expertises", formations: "/formations", solutions: "/solutions", logiciels: "/logiciels", souscrire: "/souscrire", realisations: "/realisations", contact: "/contact" };
 function targetPath(target) {
   if (!target) return null;
   const [kind, id] = target.split(":");

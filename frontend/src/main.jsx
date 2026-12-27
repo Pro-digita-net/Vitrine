@@ -46,7 +46,7 @@ import {
   Lock,
   Clock3,
 } from "lucide-react";
-import { ContentProvider, imageSrc, useCatalog, usePage, useSite } from "./cms.jsx";
+import { ContentProvider, publicCopy, imageSrc, useCatalog, usePage, useSite } from "./cms.jsx";
 import { faqFor } from "../../shared/cmsCatalog.js";
 import { startTracking, trackPage } from "./tracking.js";
 import { rich, paragraphs } from "./rich.jsx";
@@ -54,8 +54,8 @@ import { definitionFor, readContent, safeHref, SITE_SLUG, SITE_PAGES } from "../
 
 import { updateMetadata } from "./seo.js";
 import ContactForm from "./ContactForm.jsx";
-import { CommerceCatalog, CommerceDetail, ComparePage, DemoPage, PricingPage, SubscribePage, TrialPage } from "./commerce.jsx";
-import { Opening, SoftwareShowcase, ServiceList, Invitation, editorial } from "./Showcase.jsx";
+import { CommerceCatalog, CommerceDetail, LegacyCommerce, SubscribePage } from "./commerce.jsx";
+import { commercialText, Opening, ServiceShortcuts, SoftwareShowcase, ServiceList, Invitation, editorial } from "./Showcase.jsx";
 import { UserRound } from "lucide-react";
 import "./styles.css";
 import "./hybrid.css";
@@ -154,22 +154,15 @@ function Header() {
           className={open ? "nav open" : "nav"}
           aria-label="Navigation principale"
         >
-          {header.visible && header.items.map((item, i) => (safeHref(item.to).startsWith("/") ? (
+          {header.visible && header.items.filter(item => !/^\/(?:contact|espace-client|tarifs|comparer|demonstration|essai)(?:[/?#]|$)/.test(item.to)).map((item, i) => (safeHref(item.to).startsWith("/") ? (
             <NavLink key={`${item.to}-${i}`} to={safeHref(item.to)}>
               {item.label}{item.tag ? <>{" "}<span className="nav-tag">{item.tag}</span></> : null}
             </NavLink>
           ) : (
             <a key={`${item.to}-${i}`} href={safeHref(item.to)}>{item.label}{item.tag ? <>{" "}<span className="nav-tag">{item.tag}</span></> : null}</a>
           )))}
-          {header.visible && !header.items.some(i => i.to === "/tarifs") && <NavLink to="/tarifs">Tarifs</NavLink>}
-          <Link className="mobile-contact" to="/contact">
-            {header.mobileContactLabel}
-          </Link>
         </nav>
-        <a className="account-entry" href="/espace-client/"><UserRound size={18} /><span>Espace client</span></a>
-        <SmartLink className="button" to={header.ctaLink}>
-          {header.ctaLabel} <Arrow />
-        </SmartLink>
+        <a className="account-entry" href="/espace-client/"><UserRound size={18} aria-hidden="true" /><span>Espace client</span></a>
         <button
           className="menu-button" ref={toggle}
           aria-expanded={open}
@@ -195,11 +188,11 @@ function Footer() {
       <div className="shell">
         <div className="footer-grid">
           <div className="signature"><Brand /><p>{rich(footer.tagline, company.email)}</p></div>
-          <div><h2>Le studio</h2>{footer.links.filter(l => !["/solutions", "/logiciels", "/tarifs", "/comparer"].includes(l.to)).map((l,i) =>
+          <div><h2>Le studio</h2>{footer.links.filter(l => !["/solutions", "/logiciels", "/tarifs", "/comparer", "/essai", "/demonstration"].includes(l.to)).map((l,i) =>
             <SmartLink key={i} to={l.to}>{l.label}</SmartLink>)}</div>
-          <div><h2>Logiciels</h2>{footer.links.filter(l => ["/solutions", "/logiciels", "/tarifs", "/comparer"].includes(l.to)).map((l,i) =>
+          <div><h2>Logiciels</h2>{footer.links.filter(l => ["/solutions", "/logiciels"].includes(l.to)).map((l,i) =>
             <SmartLink key={i} to={l.to}>{l.label}</SmartLink>)}
-            {!footer.links.some(l => l.to === "/comparer") && <Link to="/comparer">Comparer les offres</Link>}
+            {!footer.links.some(l => l.to === "/logiciels") && <Link to="/logiciels">Offres et démonstrations</Link>}
           </div>
           <button className="up" aria-label="Retour en haut de page" onClick={() => { document.getElementById("main").focus({preventScroll:true}); window.scrollTo(0,0); }}><ArrowDown style={{ transform:"rotate(180deg)" }} /></button>
         </div>
@@ -269,9 +262,10 @@ function Breadcrumb({ items }) {
 }
 
 function ProductCard({ product }) {
+  const target = useCatalog().commerce?.products.some(p => p.application === product.application) ? "/logiciels/" + product.application : "/solutions/" + product.id;
   const { cardLabel } = usePage("solutions").sections.search;
   return (
-    <PresentationLink address={product.presentationUrl} className="product-card" to={`/solutions/${product.id}`}>
+    <PresentationLink address={product.presentationUrl} className="product-card" to={target}>
       {(product.image || product.logoUrl) && <img loading="lazy" decoding="async" className="detail-visual" src={product.image || product.logoUrl} alt={product.imageAlt || ""} />}
       <div className="product-info">
         <div className="product-meta"><span className="category-label">{product.category}</span></div>
@@ -522,6 +516,7 @@ function Home() {
     <>
       <div className="pd">
         <Opening />
+        {expertises.visible && <ServiceShortcuts />}
         {solutions.visible && <SoftwareShowcase />}
         {expertises.visible && <ServiceList heading={editorial("accueil","expertises",expertises,{
           eyebrow:"Nos prestations", title:"Créer, conseiller, *dépanner.*", text:"",
@@ -754,7 +749,7 @@ function Catalog() {
   );
 }
 function ProductDetail() {
-  const { products } = useCatalog();
+  const { products, commerce } = useCatalog();
   const { hero, features, disclaimer, related } = usePage("solution-detail").sections;
   const { id } = useParams();
   const product = products.find((p) => p.id === id);
@@ -777,7 +772,7 @@ function ProductDetail() {
             <em>{product.tagline}</em>
           </h2>
           <p>{product.description}</p>
-          {product.available && <Button to={"/logiciels/" + product.application}>Voir les offres</Button>}
+          {commerce?.products.some(p => p.application === product.application) && <Button to={"/logiciels/" + product.application + "#tarifs"}>Voir les offres</Button>}
           <Button to={`/contact?solution=${encodeURIComponent(product.name)}`}>
             {hero.ctaLabel}
           </Button>
@@ -1471,7 +1466,7 @@ export function seoOverride(pathname, catalog) {
   if (logiciel) {
     const item = (catalog.commerce?.products ?? []).find((p) => p.application === logiciel[1]);
     if (!item) return {};
-    return { title: `${item.name} — Logiciel — ProDigital`, description: item.description || item.tagline || "", found: true };
+    return { title: `${item.name} — Logiciel — ProDigital`, description: commercialText(catalog.products.find(p => p.application === item.application), item) || item.name, found: true };
   }
   if (page && page.slug === "realisations") {
     // Page sans pré-rendu : indexable dès qu'au moins une réalisation est publiée.
@@ -1489,7 +1484,7 @@ export function seoOverride(pathname, catalog) {
   const item = list.find((x) => x.id === m[2]);
   if (!item) return {};
   const suffix = { formations: " — Formation", solutions: " — Logiciel", realisations: " — Réalisation" }[m[1]] ?? "";
-  return { title: item.seoTitle || `${item.name}${suffix} — ProDigital`, description: item.seoDescription || item.description || "", found: true };
+  return { title: item.seoTitle || `${item.name}${suffix} — ProDigital`, description: item.seoDescription || (m[1] === "solutions" ? publicCopy(item).description : item.description) || item.name, found: true };
 }
 function RouteEffects() {
   const { pathname } = useLocation();
@@ -1519,7 +1514,7 @@ const PageMotion = import.meta.env.SSR ? null : React.lazy(() => import("./motio
 // Le formulaire est utilisable dès le premier affichage, sans attendre les animations.
 function ContactHeader() {
   useEffect(() => {
-    window.scrollTo({ top: 0, behavior: "instant" });
+    if (!window.location.hash) window.scrollTo({ top: 0, behavior: "instant" });
     const header = document.querySelector(".header");
     const update = () => header?.classList.toggle("is-scrolled", window.scrollY > 12);
     update();
@@ -1534,7 +1529,7 @@ export function Shell() {
 
   return (
     <>
-      {!PageMotion ? null : ["", "/contact", "/tarifs", "/expertises"].includes(location.pathname.replace(/\/$/, "")) ? <ContactHeader key={location.pathname} /> : (
+      {!PageMotion ? null : (location.pathname.startsWith("/logiciels/") || ["", "/contact", "/expertises"].includes(location.pathname.replace(/\/$/, ""))) ? <ContactHeader key={location.pathname} /> : (
         <React.Suspense fallback={null}><PageMotion pathname={location.pathname} /></React.Suspense>
       )}
       <RouteEffects />
@@ -1558,10 +1553,10 @@ export function Shell() {
           <Route path="/solutions/:id" element={<ProductDetail />} />
           <Route path="/logiciels" element={<CommerceCatalog />} />
           <Route path="/logiciels/:application" element={<CommerceDetail />} />
-          <Route path="/tarifs" element={<PricingPage />} />
-          <Route path="/comparer" element={<ComparePage />} />
-          <Route path="/demonstration" element={<DemoPage />} />
-          <Route path="/essai" element={<TrialPage />} />
+          <Route path="/tarifs" element={<LegacyCommerce />} />
+          <Route path="/comparer" element={<LegacyCommerce />} />
+          <Route path="/demonstration" element={<LegacyCommerce />} />
+          <Route path="/essai" element={<LegacyCommerce />} />
           <Route path="/souscrire" element={<SubscribePage />} />
           <Route path="/formations" element={<FormationsCatalog />} />
           <Route path="/formations/:id" element={<FormationDetail />} />

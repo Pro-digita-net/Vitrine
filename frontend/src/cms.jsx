@@ -87,6 +87,11 @@ async function loadDraftCatalog(signal) {
   return { ...assembled, commerce: await loadPublishedCommerce(signal) };
 }
 
+export function publicCopy(product) {
+  const clean = value => /fiche d['’]essai du banc|\brecette technique\b/i.test(value) ? "" : value;
+  return { ...product, description:clean(product.description), tagline:clean(product.tagline) };
+}
+
 const CatalogContext = createContext({ ...STATIC, preview: { active: false, error: "" } });
 
 // Contenus publiés fournis par le rendu serveur (même données que l'API) : affichage identique dès le démarrage.
@@ -112,7 +117,8 @@ export function ContentProvider({ children, initial = null }) {
       .catch(() => { /* conserve le contenu intégré */ });
     return () => ac.abort();
   }, []);
-  const value = useMemo(() => ({ ...catalog, preview: { active: PREVIEW, error: previewError } }), [catalog, previewError]);
+  const value = useMemo(() => ({ ...catalog,
+    products: catalog.products.map(publicCopy), preview: { active: PREVIEW, error: previewError } }), [catalog, previewError]);
   return <CatalogContext.Provider value={value}>{children}</CatalogContext.Provider>;
 }
 
