@@ -501,6 +501,25 @@ async function main() {
   assert.deepEqual(sold.map((s) => s.slug), ["logiciel-t"], "logiciel en préparation absent");
   assert.equal(sold[0].content.available, true);
   assert.ok(!("price" in sold[0].content), "le prix vient de Core, jamais de la fiche");
+  // Présentation externe : contrôlée à l'écriture, publiée avec la fiche, sans toucher à l'identifiant ni à la souscription ; vide = page interne.
+  const { data: fiche } = await (await admin("GET", `/entries/${sold[0].id}`, { roles: ["cms.read"] })).json();
+  const present = (value, v) => admin("PATCH", `/entries/${fiche.id}`, { roles: W, headers: { "if-match": v }, body: { draft: { ...fiche.draft, presentationUrl: value } } });
+  for (const bad of ["http://exemple.test/", "//exemple.test", "javascript:alert(1)", "https://u:p@exemple.test/", 7]) {
+    const refused = await present(bad, fiche.version);
+    assert.equal(refused.status, 422, String(bad)); assert.equal((await refused.json()).error, "presentation_url");
+  }
+  const outside = await present("https://demo.exemple.test/atlas", fiche.version);
+  assert.equal(outside.status, 200);
+  assert.ok(!("presentationUrl" in (await pub("saas"))[0].content), "brouillon : rien de visible avant publication");
+  const live = await admin("POST", `/entries/${fiche.id}/publish`, { roles: P, headers: { "if-match": outside.headers.get("etag") } });
+  assert.equal(live.status, 200);
+  const shown = (await pub("saas"))[0];
+  assert.equal(shown.content.presentationUrl, "https://demo.exemple.test/atlas");
+  assert.equal(shown.slug, "logiciel-t"); assert.equal(shown.content.application, sold[0].content.application, "souscription inchangée");
+  const inside = await present(null, live.headers.get("etag"));
+  const back = await admin("POST", `/entries/${fiche.id}/publish`, { roles: P, headers: { "if-match": inside.headers.get("etag") } });
+  assert.equal(back.status, 200); assert.ok(!("presentationUrl" in (await pub("saas"))[0].content), "retour à la page interne");
+  ok("prestations : présentation interne ou externe HTTPS, refus des adresses douteuses, publication requise, souscription distincte");
   software.state = "unpublished";
   assert.deepEqual(await pub("saas"), [], "retiré de la vente dans Core : absent aussitôt");
   software.state = "on_sale";

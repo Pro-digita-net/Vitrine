@@ -6,6 +6,20 @@ import {
   mapFormEntry,
   parseContent,
 } from "./cmsCatalog.js";
+import { presentationUrl } from "./presentation.js";
+
+// Présentation d'une prestation : page interne par défaut, adresse HTTPS externe sinon ; jamais une adresse douteuse.
+const good = "https://atlas.example.test/decouvrir?a=1";
+assert.equal(presentationUrl(good), good);
+assert.equal(presentationUrl(" HTTPS://Atlas.example.test "), "https://atlas.example.test/");
+for (const bad of [null, "", 3, "atlas.example.test", "//atlas.example.test", "/solutions/atlas", "http://atlas.example.test", "http://127.0.0.1:5000/", "https://127.0.0.1/", "https://intranet/", "https://u:p@atlas.example.test/", "javascript:alert(1)", "data:text/html,x", "https://a.example/" + "x".repeat(2000)])
+  assert.equal(presentationUrl(bad), null, String(bad).slice(0, 40));
+assert.equal(presentationUrl("http://127.0.0.1:5000/", { local: true }), "http://127.0.0.1:5000/");
+for (const bad of ["http://127.0.0.1.pirate.example/", "http://192.168.1.4/"]) assert.equal(presentationUrl(bad, { local: true }), null);
+const card = mapEntry({ slug: "atlas", content: { name: "Atlas", media_id: "m", presentationUrl: good } }, { org: "o" });
+assert.equal(card.presentationUrl, good);
+assert.ok(card.image && card.name === "Atlas" && card.slug === "atlas", "carte, image et identifiant conservés");
+assert.ok(!("presentationUrl" in mapEntry({ slug: "atlas", content: { presentationUrl: "javascript:alert(1)" } })));
 
 assert.deepEqual(parseContent({ name: "B" }), { name: "B" });
 assert.equal(mapEntry({ slug: "x", content: { name: "X" } }).id, "x");

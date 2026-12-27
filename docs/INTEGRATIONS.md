@@ -77,6 +77,20 @@ Format des pages (collection `pages`) : celui du Site Manager de Studio, version
 - Vide, `/souscrire` reste sur la Vitrine, sans encaissement, et oriente vers le contact.
 - Account reste responsable de `POST /billing/checkout`, du retour Checkout et de `GET /account/summary`.
 
+### Présentation d'une prestation : page interne ou site externe
+
+Fiches `services`, `formations` et `saas`, champ `draft.presentationUrl` de `/api/v1/admin/cms/entries` :
+
+| Valeur | Effet d'un clic sur la carte |
+|---|---|
+| absent, `null` ou `""` | page interne du site, à l'identifiant (`slug`) de la fiche. Cas par défaut : aucune fiche existante ne change |
+| adresse `https://` complète | ouverture de cette adresse |
+
+- Contrôle à l'écriture, à la publication et à la restauration : `422 presentation_url` si l'adresse n'est pas en HTTPS, contient un identifiant, ou vise un hôte local. En recette locale seulement (`ACCOUNT_PUBLIC_URL` en `http://127.0.0.1`), le HTTP de ce poste est accepté.
+- Lecture publique : `content.presentationUrl`, présent seulement après publication. Une valeur douteuse est ignorée et la carte ouvre la page interne.
+- Titre, image et identifiant ne changent pas. Le bouton « Souscrire » reste celui de Core et mène à ProDigital Account ; il n'utilise jamais cette adresse. Offres, prix, essai et fonctionnalités viennent toujours de Core.
+- Aucune migration : le champ suit les brouillons, les révisions et la restauration.
+
 ### Core — CMS
 - Le CMS de Core n'est plus lu par le site une fois la bascule faite. L'outil `cms:import` garde l'anomalie de curseur
   signalée le 06/12 (horodatages en microsecondes) : à corriger avant tout nouvel import.

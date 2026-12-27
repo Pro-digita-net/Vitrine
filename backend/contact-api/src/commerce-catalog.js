@@ -83,7 +83,7 @@ export async function verifyCode(code) {
 }
 
 export const marketing = draft => Object.fromEntries(Object.entries(draft).filter(([key]) =>
-  ["tagline","description","category","audience","features","benefits","links","gallery","logo","media_id","imageAlt","featured","seoTitle","seoDescription"].includes(key)));
+  ["tagline","description","category","audience","features","benefits","links","gallery","logo","media_id","imageAlt","featured","seoTitle","seoDescription","presentationUrl"].includes(key)));
 
 // Mutualiser les lectures simultanées du HTML et du navigateur sans conserver une vente retirée.
 let pending;
