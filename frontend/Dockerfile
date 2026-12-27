@@ -19,10 +19,11 @@ ENV VITE_PUBLIC_CORE_URL=$VITE_PUBLIC_CORE_URL
 ENV VITE_CMS_ORG=$VITE_CMS_ORG
 
 # Dépendances d'abord : couche mise en cache tant que le lockfile ne change pas.
+COPY frontend/vendor ./vendor
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci --no-audit --no-fund
 
-COPY frontend/index.html frontend/admin.html frontend/vite.config.js ./
+COPY frontend/espace-client.html frontend/index.html frontend/admin.html frontend/vite.config.js ./
 COPY frontend/public ./public
 COPY frontend/src ./src
 COPY frontend/scripts/prerender.mjs ./scripts/prerender.mjs
@@ -40,6 +41,7 @@ FROM nginxinc/nginx-unprivileged:${NGINX_VERSION}-alpine AS runtime
 
 COPY --from=build --chown=root:root /tmp/contact.conf /etc/nginx/conf.d/default.conf
 COPY --chown=root:root frontend/nginx/security-headers.conf /etc/nginx/security-headers.conf
+COPY --chown=root:root frontend/nginx/client-headers.conf /etc/nginx/client-headers.conf
 COPY --chown=root:root frontend/nginx/admin-security-headers.conf /etc/nginx/admin-security-headers.conf
 COPY --from=build --chown=root:root /app/frontend/dist /usr/share/nginx/html
 

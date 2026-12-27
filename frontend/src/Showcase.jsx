@@ -1,0 +1,178 @@
+﻿import React, { useRef, useState } from "react";
+import { Link } from "react-router-dom";
+import { ArrowDown, ArrowRight, ArrowUpRight, ChevronLeft, ChevronRight, X } from "lucide-react";
+import { definitionFor, readContent, safeHref, SITE_SLUG } from "../../shared/siteContent.js";
+import { services as originals } from "../../shared/data.js";
+import { imageSrc, useCatalog, useCommerce, usePage, useSite } from "./cms.jsx";
+import { rich } from "./rich.jsx";
+import { PresentationLink } from "./PresentationChoice.jsx";
+
+// The published CMS overrides keep precedence over the new editorial defaults.
+export function editorial(slug, key, values, replacements) {
+  const defaults = readContent(definitionFor(slug)).sections[key];
+  const result = { ...values };
+  for (const [k, value] of Object.entries(replacements)) {
+    if (values[k] === defaults[k]) result[k] = value;
+  }
+  return result;
+}
+
+function Action({ to, children, secondary }) {
+  const href = safeHref(to) || "/contact";
+  const props = { className: secondary ? "btn alt" : "btn", children };
+  return href.startsWith("/") ? <Link {...props} to={href} /> : <a {...props} href={href} />;
+}
+
+export function Opening() {
+  const { hero, solutions } = usePage("accueil").sections;
+  const commerce = useCommerce();
+  const local = solutions.visible && commerce.source === "core" && commerce.products.length > 0;
+  const h = editorial("accueil", "hero", hero, {
+    eyebrow: "Studio web & informatique", title: "Votre site web.\nVos outils.\n*Un seul studio.*",
+    text: "ProDigital crée des sites web, développe ses propres logiciels et accompagne les entreprises au quotidien, du choix des outils à l’assistance informatique.",
+    ctaLabel: "Parler de mon projet", italic: "", note: "", captionLeft: "", captionRight: "", mobileText: "",
+  });
+  const defaults = readContent(definitionFor("accueil")).sections.hero;
+  const standard = h.linkTo === defaults.linkTo && h.linkLabel === defaults.linkLabel;
+  if (!h.visible) return null;
+  return <section className="shell intro">
+    <div className="copy">
+      <div className="label">{h.eyebrow}</div>
+      <h1>{rich(h.title)}</h1>
+      {h.italic && <p><em>{h.italic}</em></p>}
+      <p>{rich(h.text)}</p>
+      {h.mobileText && <p className="mobile-copy">{rich(h.mobileText)}</p>}
+      <div className="actions">
+        <Action to={h.ctaLink}>{h.ctaLabel} <ArrowRight /></Action>
+        {standard && local ? <a href="#logiciels" className="btn alt">Découvrir nos logiciels <ArrowDown /></a>
+          : <Action secondary to={standard ? "/solutions" : h.linkTo}>{standard ? "Découvrir nos logiciels" : h.linkLabel} <ArrowRight /></Action>}
+      </div>
+    </div>
+    <figure>
+      <img className="office" src={imageSrc(h.image) || "/assets/brand/connexion-office-1254.webp"} alt={h.imageAlt} fetchPriority="high"
+        srcSet={h.image ? undefined : "/assets/brand/connexion-office-640.webp 640w, /assets/brand/connexion-office-1254.webp 1254w"}
+        sizes="(max-width:760px) 90vw, (max-width:1480px) 42vw, 620px" />
+      {h.note && <p>{rich(h.note)}</p>}
+      {(h.captionLeft || h.captionRight) && <figcaption>{h.captionLeft} {h.captionRight}</figcaption>}
+    </figure>
+  </section>;
+}
+
+function ProductView({ product, presentation }) {
+  const modal = useRef(null);
+  const atlas = product.application === "atlas";
+  const media = presentation?.image || presentation?.gallery?.find(item => item.src)?.src;
+  const demo = !media && atlas;
+  const src = media || (demo ? "/assets/atlas-demo.png" : "");
+  const alt = demo ? "Démonstration Atlas CRM, ventes signées, opportunités et agenda du jour" : presentation?.imageAlt || product.name;
+  const offers = product.offers.filter(o => o.kind !== "option");
+  const trial = offers[0]?.trial_days;
+  const description = presentation?.tagline || product.tagline || product.description || presentation?.description;
+  return <div className={src ? "shell show" : "shell show no-picture"}>
+    <div>
+      <div className="label">Logiciel ProDigital</div>
+      <h2>{product.name === "Atlas CRM" ? <>Atlas <em>CRM</em></> : product.name}</h2>
+      {description && <p>{description}</p>}
+      {offers.length > 0 && <Link className="btn" to={"/tarifs?logiciel=" + encodeURIComponent(product.application)}>Voir les tarifs <ArrowRight /></Link>}
+      {trial > 0 && offers.every(o => o.trial_days === trial) && <small>Essai de {trial} jour{trial > 1 ? "s" : ""}</small>}
+      <PresentationLink className="discover" address={presentation?.presentationUrl}
+        to={presentation ? "/solutions/" + presentation.id : "/logiciels/" + product.application}>
+        Découvrir {product.name} <ArrowUpRight />
+      </PresentationLink>
+    </div>
+    {src && <figure>
+      <button className="enlarge" aria-label={"Agrandir la capture de " + product.name} onClick={() => modal.current.showModal()}>
+        <img src={src} alt={alt} loading="lazy" decoding="async" />
+      </button>
+      <figcaption>{demo ? "Données de démonstration" : product.name}
+        <button onClick={() => modal.current.showModal()}>Agrandir <ArrowUpRight /></button>
+      </figcaption>
+      <dialog ref={modal} aria-label={alt} onClick={e => { if (e.target === modal.current) modal.current.close(); }}>
+        <div><strong>{product.name}</strong><button onClick={() => modal.current.close()}>Fermer <X /></button></div>
+        <section className="viewport" tabIndex={0} aria-label="Capture détaillée"><img src={src} loading="lazy" alt={alt} /></section>
+      </dialog>
+    </figure>}
+  </div>;
+}
+
+export function SoftwareShowcase() {
+  const commerce = useCommerce();
+  const catalog = useCatalog();
+  const [code, setCode] = useState("");
+  const touch = useRef(null);
+  const items = commerce.source === "core" ? commerce.products : [];
+  if (!items.length) return null;
+  const index = Math.max(0, items.findIndex(p => p.application === code));
+  const product = items[index];
+  const multi = items.length > 1;
+  const change = step => setCode(items[(items.length + index + step) % items.length].application);
+  return <section id="logiciels" tabIndex={-1} aria-label="Logiciels publiés" aria-roledescription={multi ? "carrousel" : undefined}
+    className="atlas" onTouchStart={e => { touch.current = e.touches.length === 1 && !e.target.closest("dialog") ? e.touches[0] : null; }}
+    onTouchEnd={e => {
+      const start = touch.current;
+      touch.current = null;
+      if (!multi || !start || e.touches.length) return;
+      const end = e.changedTouches[0], dx = end.clientX - start.clientX;
+      if (Math.abs(dx) > 60 && Math.abs(dx) > 2 * Math.abs(end.clientY - start.clientY)) change(dx < 0 ? 1 : -1);
+    }}>
+    {multi && <div className="shell switcher">
+      <button aria-label="Logiciel précédent" onClick={() => change(-1)}><ChevronLeft /></button>
+      <span aria-live="polite" aria-atomic="true">{product.name} · {index + 1} / {items.length}</span>
+      <button aria-label="Logiciel suivant" onClick={() => change(1)}><ChevronRight /></button>
+    </div>}
+    <ProductView key={product.application} product={product} presentation={catalog.products.find(p => p.application === product.application)} />
+  </section>;
+}
+
+const serviceCopy = {
+  "creation-web": ["Création de sites web", "Vos visiteurs trouvent ce que vous proposez, voient vos réalisations et savent comment vous contacter, même sur téléphone.", "Parler de mon site", "creation-site"],
+  "conseil-it": ["Conseil et accompagnement informatique", "Vous hésitez entre plusieurs outils ? Nous comparons les options avec vous et aidons votre équipe à prendre en main la solution choisie.", "Faire le point sur mes outils", "conseil-informatique"],
+  "support-it": ["Support et assistance", "Un accès bloqué, un poste en panne ? Nous cherchons la cause avec vous et vous expliquons comment reprendre le travail.", "Demander de l’aide", "assistance-informatique"],
+};
+
+export function ServiceList({ heading, index = false, domains }) {
+  const { services } = useCatalog();
+  const [selected, setSelected] = useState("");
+  const current = services.find(s => s.id === selected) || services[0];
+  const extra = domains?.visible && domains !== heading && editorial("expertises","domains",domains,{eyebrow:"",title:"",text:""});
+  return <section className="work shell" id="prestations">
+    <div className="label">{heading.eyebrow}</div>
+    {index ? <h1>{rich(heading.title)}</h1> : <h2>{rich(heading.title)}</h2>}
+    {heading.text && <div className="work-lead">{rich(heading.text)}</div>}
+    {extra?.eyebrow && <div className="label">{extra.eyebrow}</div>}
+    {extra?.title && <h2>{rich(extra.title)}</h2>}
+    {extra?.text && <div className="work-lead">{rich(extra.text)}</div>}
+    {domains?.visible !== false && <div className="spread">
+      <div className="visuals" aria-hidden="true" />
+      <div className="lines">{services.map((service, i) => {
+        const original = originals.find(s => s.id === service.id);
+        const [title, benefit, action, photo] = serviceCopy[service.id] || [];
+        const name = service.name === original?.name && title ? title : service.name;
+        const text = service.teaser === original?.teaser && benefit ? benefit : service.teaser || service.short || service.description;
+        const image = service.image || (photo && service.photo === original?.photo ? "/assets/photos/" + photo + ".jpg" : service.photo);
+        return <article className={service === current ? "current" : ""} key={service.id}
+          onPointerEnter={e => { if (e.pointerType === "mouse") setSelected(service.id); }} onFocus={() => setSelected(service.id)}>
+          {image && <img className={"photo" + (service === current ? " active" : "")} alt="" loading="lazy" decoding="async" src={image} />}
+          <span className="num">{service.number || String(i + 1).padStart(2, "0")}</span>
+          <div><h3><PresentationLink address={service.presentationUrl} to={"/expertises/" + service.id}>{name}</PresentationLink></h3>
+            <p>{text}</p>
+            <Link to={"/contact?service=" + encodeURIComponent(service.name)}>{action || "Parler de ce besoin"} <ArrowUpRight /></Link>
+          </div>
+        </article>;
+      })}</div>
+    </div>}
+  </section>;
+}
+
+export function Invitation() {
+  const { company, contact } = useSite().sections;
+  const band = editorial(SITE_SLUG, "contact", contact, {
+    title: "On en *parle ?*", text: "Un projet en tête ou une question à résoudre ? Décrivez-nous votre besoin en quelques mots.", buttonLabel: "Contacter ProDigital",
+  });
+  return band.visible && <section className="invitation"><div className="shell call">
+    <div><h2>{rich(band.title)}</h2><p>{rich(band.text, company.email)}</p></div>
+    <div className="reach"><Action to={band.buttonLink}>{band.buttonLabel} <ArrowRight /></Action>
+      <a href={"mailto:" + company.email}>{company.email}</a>
+    </div>
+  </div></section>;
+}

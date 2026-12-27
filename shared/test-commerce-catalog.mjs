@@ -65,3 +65,20 @@ assert.equal(
 assert.equal(subscribeHref({ account: { url: "javascript:alert(1)", ready: true }, application: "atlas" }), "/souscrire?application=atlas");
 
 console.log("commerce-catalog : normalisation, tarifs publiés uniquement, passage Account.");
+
+const embedded = assembleCommerce({ products: catalog, source: "core", subscribeBase: "/espace-client" });
+assert.equal(subscribeHref({ account: embedded.account, application: "atlas", plan: "pro", trial: true }),
+  "/espace-client/souscrire?application=atlas&plan=pro&trial=true");
+const unsafe = assembleCommerce({ products: catalog, source: "core", subscribeBase: "//example.test" });
+assert.equal(unsafe.account.ready, false);
+
+const [configured] = normalizeCatalog({ data: [{ application: "test", name: "Test", offers: [{
+  code: "config", name: "Configuration", offer_type: "custom", compatible_options: ["a"],
+  prices: [{ currency: "EUR", interval: "year", starting: { licenses: 3, excl_tax_cents: 500, incl_tax_cents: 600 }, tax: { regime: "vat" } },
+    { interval: "month", starting: null }],
+}, { code: "a", name: "A", kind: "option", requires: ["b"], per_license: true }] }] });
+assert.equal(configured.offers[0].offer_type, "custom");
+assert.match(formatPrice(configured.offers[0].prices[0]), /6,00.*TTC.*an/);
+assert.equal(formatPrice(configured.offers[0].prices[1]), "Sur devis");
+assert.deepEqual(configured.offers[1].requires, ["b"]);
+assert.equal(configured.offers[1].per_license, true);

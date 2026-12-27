@@ -13,7 +13,8 @@ for(const path of Object.keys(pages)){
  else assert(!html.includes('noindex'),path+' indexable');
  const title=html.match(/<title>(.*?)<\/title>/s)?.[1];assert(title && !titles.has(title),path+' titre unique');titles.add(title);
  for(const [,url] of html.matchAll(/href="(\/[^"#?]*)(?:[?#][^"]*)?"/g)){
-  if(url.startsWith('/assets/')||url==='/favicon.svg') await access(new URL(url.slice(1),root));
+  if(url==='/espace-client/') await access(new URL('../dist/espace-client.html',import.meta.url));
+  else if(url.startsWith('/assets/')||url==='/favicon.svg') await access(new URL(url.slice(1),root));
   else assert(pages[url],path+' lien interne inconnu '+url);
  }
  assert(!html.includes('href="/#/'),path+' anciennes adresses');

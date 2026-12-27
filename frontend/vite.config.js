@@ -1,6 +1,6 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
-import { readFile } from "node:fs/promises";
+import { cp, readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { loadCatalog } from "../shared/cmsCatalog.js";
 import { assembleCommerce, normalizeCatalog } from "../shared/commerceCatalog.js";
@@ -21,6 +21,19 @@ function sameRoutesAsNginx() {
       res.end("ok\n");
       return;
     }
+    if (/^\/espace-client(?:\/|$)/.test(path)) {
+      res.setHeader("X-Robots-Tag", "noindex, nofollow, noarchive");
+      res.setHeader("Cache-Control", "no-store");
+      if (path.startsWith("/espace-client/guides/") && vite) {
+        const name = path.slice("/espace-client/guides/".length);
+        if (/^[a-zA-Z0-9_-]+\.png$/.test(name)) {
+          const image = await readFile(resolve("node_modules/@prodigital/espace-client/public/guides", name)).catch(() => null);
+          if (image) { res.setHeader("Content-Type", "image/png"); return res.end(image); }
+        }
+      }
+      if (!path.includes(".")) req.url = "/espace-client.html" + req.url.slice(path.length);
+      return next();
+    }
     if (path === "/admin" || path.startsWith("/admin/")) {
       res.setHeader("X-Robots-Tag", "noindex, nofollow, noarchive");
       req.url = `/admin.html${(req.url || "").slice(path.length)}`;
@@ -39,7 +52,7 @@ function sameRoutesAsNginx() {
       try {
         const commerceRes = await fetch(`${api}/api/v1/public/catalog`);
         const commerceBody = commerceRes.ok ? await commerceRes.json() : { data: [], source: "unavailable" };
-        catalog.commerce = assembleCommerce({ products: normalizeCatalog(commerceBody), source: commerceBody.source || "unavailable", reason: commerceBody.reason || "", accountUrl: commerceBody.account?.url || "" });
+        catalog.commerce = assembleCommerce({ products: normalizeCatalog(commerceBody), source: commerceBody.source || "unavailable", reason: commerceBody.reason || "", subscribeBase: commerceBody.account?.subscribe_base, accountUrl: commerceBody.account?.url || "" });
       } catch {
         catalog.commerce = assembleCommerce({ products: [], source: "unavailable", reason: "network", accountUrl: "" });
       }
@@ -63,15 +76,20 @@ function sameRoutesAsNginx() {
 }
 
 export default defineConfig(({ isSsrBuild }) => ({
-  plugins: [react(), sameRoutesAsNginx()],
+  plugins: [react(), sameRoutesAsNginx(), !isSsrBuild && {
+    name: "client-guides",
+    async writeBundle({ dir }) {
+      await cp(resolve("node_modules/@prodigital/espace-client/public"), resolve(dir, "espace-client"), { recursive: true });
+    },
+  }],
   // Bundle de rendu serveur (npm run build:ssr) : autonome, toutes dépendances incluses, exécuté par le backend.
   ssr: isSsrBuild ? { noExternal: true } : undefined,
   publicDir: isSsrBuild ? false : "public",
   build: isSsrBuild ? { sourcemap: false, outDir: "ssr-dist", emptyOutDir: true, minify: false } : {
     sourcemap: false,
     rollupOptions: {
-      // Deux pages : le site public (index.html, pré-rendu) et l'administration (admin.html, jamais indexée).
-      input: { main: resolve(import.meta.dirname, "index.html"), admin: resolve(import.meta.dirname, "admin.html") },
+      // Espace client, le site public (index.html, pré-rendu) et l'administration (admin.html, jamais indexée).
+      input: { client: resolve(import.meta.dirname, "espace-client.html"), main: resolve(import.meta.dirname, "index.html"), admin: resolve(import.meta.dirname, "admin.html") },
     },
   },
   server: {

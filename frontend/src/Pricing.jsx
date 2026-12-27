@@ -1,0 +1,249 @@
+﻿import React, { useEffect, useRef, useState } from "react";
+import { ArrowRight, Check } from "lucide-react";
+import { Link, useSearchParams } from "react-router-dom";
+import { accountOrigin, formatPrice, formatMoney, subscribeHref } from "../../shared/commerceCatalog.js";
+import { useCommerce, usePage } from "./cms.jsx";
+import { editorial } from "./Showcase.jsx";
+import { rich } from "./rich.jsx";
+import "./pricing.css";
+
+const endpoint = "/api/v1/public/catalog";
+const periodName = { month: "mois", year: "an" };
+const money = (row, tax, currency) => {
+  const cents = tax?.regime === "vat" ? row?.incl_tax_cents : row?.excl_tax_cents;
+  if (!Number.isFinite(cents)) return "";
+  return formatMoney(cents, currency) + (tax?.regime === "vat" ? " TTC" : "");
+};
+
+function usePublicData(url, body, retry) {
+  const [result, setResult] = useState({});
+  const key = JSON.stringify([url,body,retry]);
+  useEffect(() => {
+    if (!url) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    let timer;
+    const load = async () => {
+      try {
+        const response = await fetch(url, { signal, credentials: "omit", ...(body ? {
+          method: "POST", headers: { "Content-Type": "application/json" }, body,
+        } : {}) });
+        if (signal.aborted) return;
+        if (response.status === 429) {
+          const wait = response.headers.get("Retry-After");
+          const ms = wait && !Number.isFinite(Number(wait)) ? Date.parse(wait) - Date.now() : Number(wait) * 1000;
+          timer = setTimeout(load, Math.max(1000, ms || 3000));
+          return;
+        }
+        if (!response.ok) throw new Error();
+        const { data } = await response.json();
+        if (!data) throw new Error();
+        if (!signal.aborted) setResult({ key, data });
+      } catch {
+        if (!signal.aborted) setResult({ key, failed: true });
+      }
+    };
+    timer = setTimeout(load, body ? 250 : 0);
+    return () => { controller.abort(); clearTimeout(timer); };
+  }, [url, body, key]);
+  return { ...result, busy: Boolean(url && result.key !== key) };
+}
+
+function PathToAccount({ account, path, children }) {
+  const base = account.subscribe_base === "/espace-client" ? "/espace-client" : accountOrigin(account.subscribe_base ?? account.url);
+  if (!base || !path?.startsWith("/souscrire?")) return null;
+  return <a className="rate-action" href={base + path}>{children} <ArrowRight size={18} /></a>;
+}
+
+function Configure({ product, offer, interval, currency, account, onClose, choose }) {
+  const [quantity, setQuantity] = useState(offer.min_licenses ?? 1);
+  const [chosen, setChosen] = useState({});
+  const [retry, setRetry] = useState(0);
+  const modules = product.offers.filter(o => o.kind === "option" && offer.compatible_options.includes(o.code));
+  const options = modules.filter(m => chosen[m.code] > 0).map(m => ({
+    code: m.code, quantity: m.per_license ? Number(quantity) : chosen[m.code],
+  }));
+  const ready = Number.isSafeInteger(Number(quantity)) && Number(quantity) >= (offer.min_licenses ?? 1)
+    && (offer.max_licenses == null || quantity <= offer.max_licenses)
+    && modules.every(m => !chosen[m.code] || (Number.isSafeInteger(chosen[m.code]) && chosen[m.code] >= 0 && (m.max_licenses == null || chosen[m.code] <= m.max_licenses)));
+  const body = JSON.stringify({ application: product.application, plan: offer.code, interval, currency, quantity: Number(quantity), options });
+  const result = usePublicData(ready ? endpoint + "/configure" : null, body, retry);
+  const data = ready && !result.busy ? result.data : null;
+  const fresh = data && !result.busy;
+  const missing = fresh ? (data.completed_options || []).filter(item => !chosen[item.code] && modules.some(m => m.code === item.code)) : [];
+  const recommended = fresh && data.recommendation;
+  const update = (code, value) => setChosen(old => ({ ...old, [code]: value }));
+  return <section className="config" aria-label="Configuration">
+    <div>
+      <h2>{offer.name}</h2>
+      <label className="quantity">Nombre de licences
+        <input type="number" min={offer.min_licenses ?? 1} max={offer.max_licenses ?? undefined} step="1" value={quantity}
+          onChange={e => setQuantity(e.target.value)} />
+      </label>
+      {modules.length > 0 && <fieldset><legend>Modules à la carte</legend>
+        {modules.map(m => <label key={m.code} className="module">
+          {m.features_included.length || m.per_license ?
+            <input type="checkbox" checked={Boolean(chosen[m.code])} onChange={e => update(m.code, e.target.checked ? 1 : 0)} />
+            : <input type="number" min="0" max={m.max_licenses ?? undefined} value={chosen[m.code] ?? 0}
+                onChange={e => update(m.code, e.target.value === "" ? "" : Number(e.target.value))} />}
+          <span>{m.name}{m.per_license && " · par licence"}<small>{m.description}</small></span>
+        </label>)}
+      </fieldset>}
+    </div>
+    <aside aria-live="polite" aria-busy={result.busy}>
+      <button className="rate-link" onClick={onClose}>Fermer la configuration</button>
+      {!ready && <p>Vérifiez les quantités et les limites indiquées pour cette offre.</p>}
+      {ready && !result.busy && result.failed && <><p>Le calcul est momentanément indisponible.</p>
+        <button className="rate-link" onClick={() => setRetry(retry + 1)}>Réessayer</button></>}
+      {result.busy && <p>Calcul en cours…</p>}
+      {data && <>
+        {data.lines?.map(line => <div className="total-line" key={line.code}><span>{line.name} × {line.quantity}</span><b>{money(line, data.tax, currency)}</b></div>)}
+        {data.total && <p className="total">{money(data.total, data.tax, currency)} / {periodName[interval]}</p>}
+        {data.tax?.mention && <p>{data.tax.mention}</p>}
+        {interval === "year" && Number.isFinite(data.per_month_cents) && <p>Soit {formatMoney(data.per_month_cents, currency)} par mois</p>}
+        {data.trial_days > 0 && <p>Essai de {data.trial_days} jours</p>}
+        {fresh && data.issues?.map((issue,i) => <p key={i}>{issue.message}</p>)}
+        {missing.length > 0 && <button className="rate-link" onClick={() => setChosen(Object.fromEntries(data.completed_options.map(m => [m.code,m.quantity])))}>
+          Ajouter {missing.map(x => modules.find(m => m.code === x.code).name).join(", ")}
+        </button>}
+        {fresh && data.valid === true && product.subscribable && money(data.total, data.tax, currency) &&
+          <PathToAccount account={account} path={data.subscribe_path}>Souscrire</PathToAccount>}
+        {recommended && <div className="suggestion"><p>{recommended.message}</p>
+          <strong>{recommended.name} · {money(recommended.total, data.tax, currency)}</strong>
+          <button className="rate-link" onClick={() => choose({...recommended, tax:data.tax})}>Choisir {recommended.name}</button></div>}
+      </>}
+    </aside>
+  </section>;
+}
+
+const states = { included:"Incluse", excluded:"Non incluse", option:"À la carte", unlimited:"Illimité" };
+function Matrix({ offers, groups }) {
+  const [filter, setFilter] = useState("");
+  const query = filter.toLocaleLowerCase("fr").trim();
+  const shown = groups.map(g => ({ ...g, rows: g.rows.filter(row => (row.name + " " + g.name).toLocaleLowerCase("fr").includes(query)) })).filter(g => g.rows.length);
+  if (!groups.length) return null;
+  return <section className="matrix" id="comparatif">
+    <h2>Comparer les fonctionnalités</h2>
+    <label>Rechercher une fonctionnalité<input type="search" value={filter} onChange={e => setFilter(e.target.value)} /></label>
+    {!shown.length ? <p role="status">Aucune fonctionnalité trouvée.</p> :
+    <div className="matrix-scroll" tabIndex={0} role="region" aria-label="Comparatif des fonctionnalités, défilement horizontal">
+      <table><thead><tr><th scope="col">Fonctionnalités</th>{offers.map(o => <th key={o.code} scope="col">{o.name}</th>)}</tr></thead>
+      {shown.map(group => <tbody key={group.code}>
+        <tr><th scope="rowgroup" colSpan={offers.length+1}>{group.name}</th></tr>
+        {group.rows.map(row => <tr key={row.code}>
+          <th scope="row">{row.name}{row.description && <small>{row.description}</small>}</th>
+          {offers.map(o => {
+            const cell = row.cells[o.code];
+            return <td key={o.code}>{cell?.state === "included" && <Check size={16} aria-hidden="true" />}
+              {cell?.text || states[cell?.state] || (cell?.value ?? "—")}</td>;
+          })}
+        </tr>)}
+      </tbody>)}</table>
+    </div>}
+  </section>;
+}
+
+function fallbackGroups(product, plans) {
+  const names = new Map(product.features.map(f => [f.code, f.label || f.name]));
+  const codes = new Set(plans.flatMap(o => [...o.features_included,...o.features_excluded]));
+  return [{ code:"published", name:"Fonctionnalités publiées", rows:[...codes].map(code => ({
+    code, name:names.get(code) || code,
+    cells:Object.fromEntries(plans.map(o => [o.code, {state:o.features_included.includes(code) ? "included" : o.features_excluded.includes(code) ? "excluded" : ""}])),
+  })) }].filter(g => g.rows.length);
+}
+
+function ProductPricing({ product, account, compare }) {
+  const plans = product.offers.filter(o => o.kind !== "option");
+  const currencies = [...new Set(plans.flatMap(o => o.prices.map(p => p.currency)))];
+  const [unit, setUnit] = useState("");
+  const currency = currencies.includes(unit) ? unit : currencies[0];
+  const [period, setPeriod] = useState("month");
+  const [config, setConfig] = useState("");
+  const [retry, setRetry] = useState(0);
+  const configRef = useRef(null);
+  const controls = useRef(null);
+  const [picked, setPicked] = useState(null);
+  const url = endpoint + "/" + encodeURIComponent(product.application) + "/comparison" + (currency ? "?currency="+encodeURIComponent(currency) : "");
+  const result = usePublicData(url, null, retry);
+  const comparison = !result.busy && result.data?.application === product.application && result.data.currency === currency ? result.data : null;
+  const published = comparison?.offers || [];
+  const groups = comparison?.categories || fallbackGroups(product, plans);
+  const available = ["month","year"].filter(key => plans.some(o => o.prices.some(p => p.interval === key && p.currency === currency)));
+  const interval = available.includes(period) ? period : available[0];
+  const configured = plans.find(o => o.code === config && o.prices.some(p => p.interval === interval && p.currency === currency));
+  const selectPlan = code => {
+    setConfig(code);
+    requestAnimationFrame(() => (code ? configRef : controls).current?.focus());
+  };
+  if (!plans.length) return <p>Aucune offre publiée pour {product.name}.</p>;
+  const filters = <div className="rate-period" ref={controls} tabIndex={-1}>
+    {currencies.length > 1 && <label>Devise <select value={currency} onChange={e => {setUnit(e.target.value); setConfig("");setPicked(null);}}>{currencies.map(c => <option key={c}>{c}</option>)}</select></label>}
+    {available.length > 1 && <div role="group" aria-label="Fréquence de facturation" className={"frequency " + interval}>
+      {available.map(k => <button key={k} aria-pressed={interval === k} onClick={() => {setPeriod(k);setPicked(null);}}>{k === "month" ? "Mensuel" : "Annuel"}</button>)}
+    </div>}
+  </div>;
+  const matrix = <Matrix key={product.application} groups={groups} offers={plans} />;
+  return <>
+    <div className="rate-top"><h2><Link to={"/logiciels/" + product.application}>{product.name}</Link></h2>{filters}</div>
+    {result.failed && !result.busy && plans.some(o => o.offer_type) && <p role="status">Comparatif détaillé indisponible. <button className="rate-link" onClick={() => setRetry(retry+1)}>Réessayer</button></p>}
+    {compare && matrix}
+    <div className="rate-list" aria-label="Offres" role="region">
+      {plans.map(offer => {
+        const detail = published.find(o => o.code === offer.code);
+        const price = offer.prices.find(p => p.currency === currency && p.interval === interval);
+        const value = detail?.prices?.[interval];
+        const from = detail?.from ?? (offer.offer_type === "custom" || (price?.starting?.licenses != null && offer.max_licenses > price.starting.licenses));
+        const count = detail?.licenses?.included ?? price?.starting?.licenses;
+
+        const trial = detail?.trial_days ?? offer.trial_days;
+        const custom = offer.offer_type === "custom";
+        const selected = picked?.plan === offer.code;
+        const amount = selected ? money(picked.total, comparison?.tax ?? picked.tax, currency) : value ? money(value, comparison.tax, currency) : "";
+        const quantity = selected ? picked.quantity : price?.starting?.licenses ?? offer.min_licenses;
+        const purchasable = product.subscribable && price && price.billing_model !== "custom" && price.starting !== null;
+        return <article key={offer.code} className={offer.highlighted || selected ? "rate featured" : "rate"}>
+          <div><h3>{offer.name}</h3>
+            {count != null && <span>{count} licence{count>1 ? "s" : ""} incluse{count>1 ? "s" : ""}</span>}
+            {trial > 0 && <span>Essai de {trial} jour{trial>1 ? "s" : ""}</span>}
+          </div>
+          <div>{from && !selected && price && price.starting !== null && <span>À partir de</span>}
+            <strong>{amount ? amount + " / " + periodName[interval] : price ? formatPrice(price) : "Tarif non publié pour cette période"}</strong>
+            {value && comparison.tax?.mention && <span>{comparison.tax.mention}</span>}
+            {!selected && value?.months_free > 0 && <mark>{value.months_free} mois offert{value.months_free > 1 ? "s" : ""}</mark>}
+            {interval === "year" && !selected && Number.isFinite(value?.per_month_cents) && <span>Soit {formatMoney(value.per_month_cents,currency)} par mois</span>}
+            {offer.prices.filter(p => !periodName[p.interval] && p.currency === currency).map((p,i) => <span key={i}>{formatPrice(p)}</span>)}
+          </div>
+          <div>{selected && <span>Votre choix · {quantity} licence{quantity>1?"s":""}</span>}
+            {purchasable && (!custom || selected) && <a className="rate-action" aria-label={"Souscrire à "+offer.name} href={subscribeHref({account, application:product.application,plan:offer.code,interval,currency,quantity})}>Souscrire <ArrowRight size={18}/></a>}
+            {purchasable && (custom || from) && <button className={custom ? "rate-action" : "rate-link"} onClick={() => selectPlan(offer.code)}>{custom ? "Configurer" : "Ajuster les licences"}</button>}
+            {price && price.starting === null && <Link className="rate-link" to={"/contact?solution="+encodeURIComponent(product.name)}>Demander un devis</Link>}
+          </div>
+        </article>;
+      })}
+    </div>
+    {configured && product.subscribable && <div tabIndex={-1} ref={configRef} className="config-anchor">
+      <Configure key={configured.code + currency} product={product} account={account} offer={configured} currency={currency} interval={interval}
+        onClose={() => selectPlan("")} choose={r => {setPicked(r);selectPlan("");}} />
+    </div>}
+    {!compare && matrix}
+  </>;
+}
+
+export function Pricing({ compare = false, children }) {
+  const commerce = useCommerce();
+  const [params, setParams] = useSearchParams();
+  const slug = compare ? "comparer" : "tarifs";
+  const { heading } = usePage(slug).sections;
+  const hero = editorial(slug,"heading",heading,{ title:compare ? "Comparer les *offres.*" : "Nos *tarifs.*", text:"" });
+  const product = commerce.products.find(p => p.application === params.get("logiciel")) || commerce.products[0];
+  return <section className="container rates">
+    <h1>{rich(hero.title)}</h1>{hero.text && <p>{rich(hero.text)}</p>}
+    {children}
+    {commerce.source === "core" && product && <>
+      {commerce.products.length > 1 && <label>Logiciel <select value={product.application} onChange={e => setParams({logiciel:e.target.value})}>
+        {commerce.products.map(p => <option key={p.application} value={p.application}>{p.name}</option>)}
+      </select></label>}
+      <ProductPricing key={product.application} product={product} account={commerce.account} compare={compare}/>
+    </>}
+  </section>;
+}

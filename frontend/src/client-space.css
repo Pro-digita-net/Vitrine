@@ -1,0 +1,22 @@
+﻿@font-face { font-family: Outfit; src: url(/assets/outfit.ttf); font-display: swap; font-weight: 100 900 }
+:root { --site-primary: #224ada; --site-secondary: #10202b; --site-header: 0px }
+.pd-client-header, .pd-client-footer, .pd-client-unavailable {
+  font: 500 16px/1.5 Outfit, sans-serif;
+  background: #f8f7f2;
+  color: #10202b;
+  padding: 1rem 5vw;
+}
+.pd-client-header, .pd-client-footer, .pd-client-header a {
+  display:flex;
+  align-items:center;
+  gap:12px;
+  justify-content:space-between;
+  flex-wrap:wrap;
+}
+.pd-client-header { border-bottom:1px solid #dcded8 }
+.pd-client-header a:first-child { font-size:24px;letter-spacing:-.04em }
+.pd-client-footer {background:#091923;color:#f8f7f2}
+.pd-client-header a, .pd-client-footer a { padding-block:8px }
+.pd-client-unavailable { min-height:70vh; padding-block:12vh }
+.pd-client-unavailable h1 { font-size:clamp(2rem,5vw,4rem);max-width:23ch;line-height:1.1;margin-bottom:32px }
+.pd-client-unavailable a {display:inline-flex;background:#dcfa68;border-radius:30px;padding:14px 22px}

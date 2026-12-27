@@ -1,3 +1,4 @@
+import { Pricing } from "./Pricing.jsx";
 import { PresentationLink } from "./PresentationChoice.jsx";
 import React, { useMemo } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
@@ -17,7 +18,7 @@ import {
 } from "../../shared/commerceCatalog.js";
 
 // Account ne lit actuellement que les périodicités mensuelle et annuelle.
-const supported = price => ["month", "year"].includes(price?.interval) && price.billing_model !== "custom";
+const supported = price => ["month", "year"].includes(price?.interval) && price.billing_model !== "custom" && price.starting !== null;
 const firstPrice = offer => offer.prices.find(supported);
 
 function Arrow() {
@@ -26,7 +27,7 @@ function Arrow() {
 function Button({ to = "/contact", children, secondary = false }) {
   const href = safeHref(to) || "/contact";
   const className = `button ${secondary ? "secondary" : ""}`;
-  if (href.startsWith("/")) return <Link className={className} to={href}>{children}<Arrow /></Link>;
+  if (href.startsWith("/") && !href.startsWith("/espace-client/")) return <Link className={className} to={href}>{children}<Arrow /></Link>;
   return <a className={className} href={href}>{children}<Arrow /></a>;
 }
 function Eyebrow({ number, children }) {
@@ -268,7 +269,8 @@ export function CommerceDetail() {
                   {offer.prices.map((price, i) => <li key={`${offer.code}-${i}`}>{formatPrice(price)}</li>)}
                 </ul>
                 {product.subscribable && firstPrice(offer) && <div className="commerce-actions">
-                  <Button to={subscribeHref({ account: commerce.account, application: product.application, plan: offer.code, interval: firstPrice(offer)?.interval, currency: firstPrice(offer)?.currency, trial: false })}>{hero.subscribeLabel}</Button>
+                  {offer.offer_type === "custom" ? <Button to={"/tarifs?logiciel="+encodeURIComponent(product.application)}>Configurer</Button> :
+                  <Button to={subscribeHref({ account: commerce.account, application: product.application, plan: offer.code, interval: firstPrice(offer)?.interval, currency: firstPrice(offer)?.currency, trial: false })}>{hero.subscribeLabel}</Button>}
                   {offer.trial_days ? <Button secondary to={subscribeHref({ account: commerce.account, application: product.application, plan: offer.code, interval: firstPrice(offer)?.interval, currency: firstPrice(offer)?.currency, trial: true })}>{hero.trialLabel}</Button> : null}
                 </div>}
               </article>
@@ -291,143 +293,21 @@ export function CommerceDetail() {
   );
 }
 
-export function PricingPage() {
+export function PricingPage({ compare = false }) {
   const commerce = useCommerce();
-  const { heading } = usePage("tarifs").sections;
   const { empty } = usePage("logiciels").sections;
-  const rows = commerce.products.flatMap((product) =>
-    product.offers.filter((offer) => offer.kind !== "option").flatMap((offer) =>
-      (offer.prices.length ? offer.prices : [null]).map((price) => ({ product, offer, price })),
-    ),
-  );
-  return (
-    <>
-      <Breadcrumb items={[{ label: { crumb: "tarifs" } }]} />
-      <section className="container page-heading catalog-heading">
-        <Eyebrow number="TARIFS">{heading.eyebrow}</Eyebrow>
-        <h1>{rich(heading.title)}</h1>
-        <p>{rich(heading.text)}</p>
-        <CommerceNav />
-      </section>
-      <section className="container catalog-content">
-        {commerce.source === "core" && rows.length ? (
-          <div className="commerce-table-wrap">
-            <table className="commerce-table">
-              <caption className="sr-only">Tarifs publiés</caption>
-              <thead>
-                <tr><th>Logiciel</th><th>Offre</th><th>Tarif publié</th><th>Essai</th><th></th></tr>
-              </thead>
-              <tbody>
-                {rows.map(({ product, offer, price }, i) => (
-                  <tr key={`${product.application}-${offer.code}-${i}`}>
-                    <td><Link to={`/logiciels/${product.application}`}>{product.name}</Link></td>
-                    <td>{offer.name}</td>
-                    <td>{price ? formatPrice(price) : "Tarif non publié"}</td>
-                    <td>{offer.trial_days ? `${offer.trial_days} jour${offer.trial_days > 1 ? "s" : ""}` : "—"}</td>
-                    <td>{product.subscribable && supported(price) ? <Link className="quiet-link" to={subscribeHref({ account: commerce.account, application: product.application, plan: offer.code, interval: price?.interval, currency: price?.currency })}>Souscrire</Link> : "—"}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        ) : (
-          <CatalogState commerce={commerce} empty={empty} />
-        )}
-      </section>
-      <ContactBand />
-    </>
-  );
+  return <>
+    <Breadcrumb items={[{ label: { crumb: compare ? "comparer" : "tarifs" } }]} />
+    <Pricing compare={compare}>
+      <CommerceNav />
+      <CatalogState commerce={commerce} empty={empty} />
+    </Pricing>
+    <ContactBand />
+  </>;
 }
 
 export function ComparePage() {
-  const commerce = useCommerce();
-  const { heading } = usePage("comparer").sections;
-  const { empty } = usePage("logiciels").sections;
-  const [params, setParams] = useSearchParams();
-  const selected = params.get("logiciel") || commerce.products[0]?.application || "";
-  const product = findProduct(commerce.products, selected);
-  const offers = (product?.offers ?? []).filter((offer) => offer.kind !== "option");
-  const featureRows = useMemo(() => {
-    const codes = new Map();
-    for (const feature of product?.features ?? []) codes.set(feature.code, feature.name);
-    for (const offer of offers) {
-      for (const code of [...offer.features_included, ...offer.features_excluded]) {
-        if (!codes.has(code)) codes.set(code, code);
-      }
-    }
-    return [...codes.entries()];
-  }, [product, offers]);
-  return (
-    <>
-      <Breadcrumb items={[{ label: { crumb: "comparer" } }]} />
-      <section className="container page-heading catalog-heading">
-        <Eyebrow number="COMPARAISON">{heading.eyebrow}</Eyebrow>
-        <h1>{rich(heading.title)}</h1>
-        <p>{rich(heading.text)}</p>
-        <CommerceNav />
-      </section>
-      <section className="container catalog-content">
-        {commerce.source === "core" && commerce.products.length ? (
-          <>
-            <label className="commerce-select">
-              Logiciel
-              <select value={selected} onChange={(e) => setParams({ logiciel: e.target.value })}>
-                {commerce.products.map((item) => <option key={item.application} value={item.application}>{item.name}</option>)}
-              </select>
-            </label>
-            {product && offers.length ? (
-              <div className="commerce-table-wrap">
-                <table className="commerce-table">
-                  <caption className="sr-only">Comparaison des offres de {product.name}</caption>
-                  <thead>
-                    <tr>
-                      <th>Élément publié</th>
-                      {offers.map((offer) => <th key={offer.code}>{offer.name}</th>)}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr>
-                      <th scope="row">Tarif</th>
-                      {offers.map((offer) => <td key={offer.code}>{offerPriceLabel(offer)}</td>)}
-                    </tr>
-                    <tr>
-                      <th scope="row">Essai</th>
-                      {offers.map((offer) => <td key={offer.code}>{offer.trial_days ? `${offer.trial_days} jours` : "Non publié"}</td>)}
-                    </tr>
-                    {featureRows.map(([code, name]) => (
-                      <tr key={code}>
-                        <th scope="row">{name}</th>
-                        {offers.map((offer) => (
-                          <td key={offer.code}>{offer.features_included.includes(code) ? "Incluse" : offer.features_excluded.includes(code) ? "Non incluse" : "—"}</td>
-                        ))}
-                      </tr>
-                    ))}
-                    {[...new Set(offers.flatMap(o => Object.keys(o.quotas)))].map(code => (
-                      <tr key={"quota-" + code}>
-                        <th scope="row">{product.features.find(f => f.code === code)?.name || code}</th>
-                        {offers.map(o => <td key={o.code}>{o.quotas[code] == null ? "—" : JSON.stringify(o.quotas[code])}</td>)}
-                      </tr>
-                    ))}
-                    <tr>
-                      <th scope="row">Souscription</th>
-                      {offers.map((offer) => (
-                        <td key={offer.code}>{product.subscribable && firstPrice(offer) ? <Link className="quiet-link" to={subscribeHref({ account: commerce.account, application: product.application, plan: offer.code, interval: firstPrice(offer)?.interval, currency: firstPrice(offer)?.currency })}>Souscrire</Link> : "—"}</td>
-                      ))}
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-            ) : (
-              <p>Aucune offre publique n’est publiée pour ce logiciel.</p>
-            )}
-          </>
-        ) : (
-          <CatalogState commerce={commerce} empty={empty} />
-        )}
-      </section>
-      <ContactBand />
-    </>
-  );
+  return <PricingPage compare />;
 }
 
 export function DemoPage() {
@@ -518,7 +398,7 @@ export function SubscribePage() {
   const [params] = useSearchParams();
   const application = params.get("application") || "";
   const plan = params.get("plan") || "";
-  const trial = params.get("trial") === "1";
+  const trial = ["1", "true"].includes(params.get("trial"));
   const product = findProduct(commerce.products, application);
   const offer = findOffer(product, plan);
   const price = offer?.prices.find(p => supported(p) && (!params.get("interval") || p.interval === params.get("interval")) && (!params.get("currency") || p.currency === params.get("currency")));
@@ -530,7 +410,7 @@ export function SubscribePage() {
     currency: price?.currency,
     trial,
   });
-  const external = href.startsWith("http");
+  const external = href.startsWith("http") || href.startsWith("/espace-client/");
   return (
     <>
       <Breadcrumb items={[{ label: { crumb: "souscrire" } }]} />
@@ -559,24 +439,5 @@ export function SubscribePage() {
       </section>
       <ContactBand />
     </>
-  );
-}
-
-export function HomeCommerce() {
-  const commerce = useCommerce();
-  if (commerce.source !== "core" || !commerce.products.length) return null;
-  return (
-    <section className="section container home-commerce">
-      <div className="section-heading split">
-        <div>
-          <Eyebrow number="OFFRE">LOGICIELS</Eyebrow>
-          <h2>Les logiciels proposés à la souscription.</h2>
-        </div>
-        <Link className="quiet-link" to="/logiciels">Tout le catalogue <Arrow /></Link>
-      </div>
-      <div className="commerce-grid">
-        {commerce.products.slice(0, 3).map((product) => <ProductCard product={product} key={product.application} />)}
-      </div>
-    </section>
   );
 }

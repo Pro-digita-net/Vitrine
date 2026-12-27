@@ -43,7 +43,7 @@ export async function loadPublishedCommerce(signal) {
       products: normalizeCatalog(body),
       source: body.source || (Array.isArray(body.data) ? "core" : "unavailable"),
       reason: body.reason || "",
-      accountUrl: body.account?.url || "",
+      subscribeBase: body.account?.subscribe_base, accountUrl: body.account?.url || "",
     });
   } catch (error) {
     if (error?.name === "AbortError") throw error;

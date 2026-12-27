@@ -1,0 +1,76 @@
+﻿/* Compléments de la maquette et états de navigation */
+.header .header-inner { width:min(89%,1320px); gap:18px }
+.header .nav { gap:clamp(14px,1.7vw,32px) }
+.header .brand { font-size:clamp(23px,2vw,30px);font-weight:470 }
+.header-inner > .button { background:none;border-radius:0;color:var(--ink);border-bottom:1px solid;min-height:44px;padding:0 3px;font-size:16px }
+.header .button svg { color:var(--blue) }
+.account-entry {display:flex;align-items:center;gap:8px;min-height:44px;font-size:15px;white-space:nowrap}
+.account-entry:hover {color:#2148d5}
+.contact-page .contact-form select[data-empty] {color:#42525e}
+.pd figure { margin:0;min-width:0 }
+.pd .intro h1,.pd .work h1 { font-weight:440;line-height:1.04;letter-spacing:-.04em }
+.pd .intro .mobile-copy { display:none }
+.pd .lines h3 a { display:inline;font:inherit;color:inherit }
+.pd .lines h3 a:hover { text-decoration:underline;text-underline-offset:4px }
+.pd .lines article > div,.pd .copy,.pd .show > div,.pd .footer-grid > div { min-width:0;overflow-wrap:anywhere }
+.pd .work-lead { max-width:64ch;margin:-20px 0 36px }
+.pd .atlas { scroll-margin-top:96px }
+.pd .atlas .discover { font-size:16px; text-decoration:underline; text-underline-offset:5px;margin-top:16px }
+.pd .atlas .no-picture { display:block }
+.pd .enlarge img { aspect-ratio:1.23;object-fit:contain;background:#112535 }
+.pd .atlas dialog :focus-visible { outline-color:var(--blue) }
+.pd .atlas .switcher { display:flex;gap:18px;align-items:center;justify-content:end;padding-top:30px }
+.pd .switcher button { border:1px solid #87969e;width:44px;justify-content:center;border-radius:50% }
+.pd .switcher + .show { padding-top:32px }
+.pd .footer .footnote { display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap }
+.pd footer .shell { display:block }
+.pd footer .brand { font-size:26px }
+.pd footer .shell > a { margin-bottom:16px }
+.pd .reach > .btn { margin:0;color:var(--ink);text-decoration:none }
+.pd .reach > .btn:hover { color:var(--ink) }
+.pd p a { display:inline; text-decoration:underline }
+.pd dialog { max-height:94dvh }
+.contact-page {grid-template-columns:42% 50%;justify-content:space-between;align-items:start;gap:26px 0;padding-top:36px}
+.contact-page .contact-form { grid-area:1/2/3/3;border:0;border-top:2px solid;border-radius:0;background:none;box-shadow:none;padding:26px 0 }
+.contact-page .contact-next { margin:0;border:none;padding:0 }
+.contact-next img { width:100%;height:15vw;object-fit:cover;margin-bottom:24px;border-radius:8px }
+.contact-copy h1 em { color:var(--blue) }
+.contact-page .contact-form :is(input,textarea,select) { border-color:#87949b; background:white }
+.contact-page .contact-form [aria-invalid=true] { border-color:#a01a15 }
+.contact-page .contact-form :is(input,textarea,select):focus-visible { outline:2px solid var(--blue);outline-offset:2px }
+.contact-page .contact-form label > span { font-size:16px }
+@media(max-width:1150px){
+  .header .header-inner { width:92% }
+  .header .nav-tag { display:none }
+  .header-inner > .button { display:none }
+  .header .nav .mobile-contact { display:block }
+}
+@media(min-width:681px) and (max-width:970px){
+  .account-entry span { position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden }
+  .account-entry { justify-content:center;min-width:44px }
+  .header .nav { gap:12px;font-size:13px }
+  .header .header-inner { width:95%;gap:8px }
+}
+@media(max-width:760px){
+  .pd .intro .mobile-copy { display:block }
+  .contact-page {display:flex;flex-direction:column;align-items:stretch;padding-top:16px}
+  .contact-page .contact-copy > p:not(.eyebrow){margin:14px 0}
+  .contact-page .contact-form {padding-top:18px}
+  .contact-next img {display:none}
+  .pd .footer .footnote span:nth-child(2) { width:100%;order:3 }
+  .pd .lines article:not(:has(img)) {grid-template-columns:1fr}
+  .pd .reach .btn {width:100%}
+}
+@media(max-width:680px){
+  .header .header-inner { gap:10px }
+  .account-entry {margin-left:auto;font-size:14px}
+  .header .menu-button {width:44px;height:44px}
+  .header .nav.open {gap:4px}
+}
+@media(max-width:405px){
+ .account-entry span { position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden }
+ .account-entry {width:44px;justify-content:center}
+}
+@media(prefers-reduced-motion:reduce){
+ .pd *,.pd *::after,.pd *::before {transition:none!important;animation:none!important}
+}

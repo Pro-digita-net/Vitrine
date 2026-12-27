@@ -50,12 +50,16 @@ import { ContentProvider, imageSrc, useCatalog, usePage, useSite } from "./cms.j
 import { faqFor } from "../../shared/cmsCatalog.js";
 import { startTracking, trackPage } from "./tracking.js";
 import { rich, paragraphs } from "./rich.jsx";
-import { definitionFor, readContent, safeHref, SITE_PAGES } from "../../shared/siteContent.js";
+import { definitionFor, readContent, safeHref, SITE_SLUG, SITE_PAGES } from "../../shared/siteContent.js";
 
 import { updateMetadata } from "./seo.js";
 import ContactForm from "./ContactForm.jsx";
-import { CommerceCatalog, CommerceDetail, ComparePage, DemoPage, HomeCommerce, PricingPage, SubscribePage, TrialPage } from "./commerce.jsx";
+import { CommerceCatalog, CommerceDetail, ComparePage, DemoPage, PricingPage, SubscribePage, TrialPage } from "./commerce.jsx";
+import { Opening, SoftwareShowcase, ServiceList, Invitation, editorial } from "./Showcase.jsx";
+import { UserRound } from "lucide-react";
 import "./styles.css";
+import "./hybrid.css";
+import "./interface.css";
 
 const icons = {
   monitor: Monitor,
@@ -125,7 +129,8 @@ function SmartLink({ to, children, ...props }) {
   return <a href={href} {...props}>{children}</a>;
 }
 function Header() {
-  const header = useSite().sections.header;
+  const header = editorial(SITE_SLUG, "header", useSite().sections.header, { ctaLabel: "Contact" });
+  const toggle = React.useRef(null);
   const [open, setOpen] = useState(false);
   const { pathname } = useLocation();
   useEffect(() => {
@@ -133,8 +138,9 @@ function Header() {
   }, [pathname]);
   useEffect(() => {
     if (!open) return;
+    document.querySelector("#main-nav a")?.focus();
     const onKey = (e) => {
-      if (e.key === "Escape") setOpen(false);
+      if (e.key === "Escape") { setOpen(false); toggle.current?.focus(); }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -155,15 +161,17 @@ function Header() {
           ) : (
             <a key={`${item.to}-${i}`} href={safeHref(item.to)}>{item.label}{item.tag ? <>{" "}<span className="nav-tag">{item.tag}</span></> : null}</a>
           )))}
+          {header.visible && !header.items.some(i => i.to === "/tarifs") && <NavLink to="/tarifs">Tarifs</NavLink>}
           <Link className="mobile-contact" to="/contact">
             {header.mobileContactLabel}
           </Link>
         </nav>
+        <a className="account-entry" href="/espace-client/"><UserRound size={18} /><span>Espace client</span></a>
         <SmartLink className="button" to={header.ctaLink}>
           {header.ctaLabel} <Arrow />
         </SmartLink>
         <button
-          className="menu-button"
+          className="menu-button" ref={toggle}
           aria-expanded={open}
           aria-controls="main-nav"
           aria-label={open ? "Fermer le menu" : "Ouvrir le menu"}
@@ -180,20 +188,22 @@ function Footer() {
   const socialLinks = social.visible ? social.links.filter((l) => l.label && safeHref(l.url)) : [];
   const hasCoordinates = company.phone || company.address;
   return (
-    <footer className="footer" itemScope itemType="https://schema.org/Organization">
+    <div className="pd"><footer className="footer" itemScope itemType="https://schema.org/Organization">
       <meta itemProp="name" content={company.name} />
       <meta itemProp="url" content="https://pro-digital.net" />
       <meta itemProp="email" content={company.email} />
-      <div className="container footer-top">
-        <Brand />
-        <p>{rich(footer.tagline, company.email)}</p>
-        <div>
-          {footer.links.map((link, i) => <SmartLink key={`${link.to}-${i}`} to={link.to}>{link.label}</SmartLink>)}
+      <div className="shell">
+        <div className="footer-grid">
+          <div className="signature"><Brand /><p>{rich(footer.tagline, company.email)}</p></div>
+          <div><h2>Le studio</h2>{footer.links.filter(l => !["/solutions", "/logiciels", "/tarifs", "/comparer"].includes(l.to)).map((l,i) =>
+            <SmartLink key={i} to={l.to}>{l.label}</SmartLink>)}</div>
+          <div><h2>Logiciels</h2>{footer.links.filter(l => ["/solutions", "/logiciels", "/tarifs", "/comparer"].includes(l.to)).map((l,i) =>
+            <SmartLink key={i} to={l.to}>{l.label}</SmartLink>)}
+            {!footer.links.some(l => l.to === "/comparer") && <Link to="/comparer">Comparer les offres</Link>}
+          </div>
+          <button className="up" aria-label="Retour en haut de page" onClick={() => { document.getElementById("main").focus({preventScroll:true}); window.scrollTo(0,0); }}><ArrowDown style={{ transform:"rotate(180deg)" }} /></button>
         </div>
-        <a href={`mailto:${company.email}`}>
-          {company.email}
-          <Arrow />
-        </a>
+        <a href={"mailto:" + company.email}>{company.email} <Arrow /></a>
       </div>
       {(hasCoordinates || socialLinks.length > 0) && (
         <div className="container footer-extra">
@@ -210,12 +220,12 @@ function Footer() {
           )}
         </div>
       )}
-      <div className="container footer-bottom">
+      <div className="shell footnote">
         <span>© {new Date().getFullYear()} {company.name}</span>
         <span>{footer.bottomText}</span>
         <Link to="/confidentialite">{footer.privacyLabel}</Link>
       </div>
-    </footer>
+    </footer></div>
   );
 }
 /** Bandeau de contact : contenu de la page s'il est fourni, sinon bandeau commun des paramètres du site. */
@@ -502,74 +512,33 @@ function Method({ number = "05", content }) {
   );
 }
 function Home() {
-  const { hero, offers, vision, expertises, solutions, method, realisations: work, formations: training } = usePage("accueil").sections;
-  const { services, products, formations, realisations = [] } = useCatalog();
+  const { offers, vision, expertises, solutions, method, realisations: work, formations: training } = usePage("accueil").sections;
+  const { services, products, formations, realisations = [], pages } = useCatalog();
   const featuredWork = realisations.filter((r) => r.featured).slice(0, 2);
   const workPage = usePage("realisations").sections;
+  const custom = id => pages?.accueil?.sections?.find(section => section.id === id)?.fields?.some(field =>
+    Array.isArray(field.value) ? field.value.length : Boolean(field.value));
   return (
     <>
-      {hero.visible && <section className="hero container">
-        <div className="hero-copy">
-          <Eyebrow number="01">{hero.eyebrow}</Eyebrow>
-          <h1>{rich(hero.title)}</h1>
-          <p className="hero-italic">{hero.italic}</p>
-          <p className="hero-description">{rich(hero.text)}</p>
-          <div className="hero-actions">
-            <Button to={safeHref(hero.ctaLink) || "/contact"}>{hero.ctaLabel}</Button>
-            <SmartLink className="quiet-link" to={hero.linkTo}>
-              {hero.linkLabel} <ArrowUpRight size={16} />
-            </SmartLink>
-          </div>
-        </div>
-        <div className="hero-mobile-foot"><p>{rich(hero.mobileText)}</p><button type="button" onClick={() => document.getElementById("home-offers")?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" })}><span>Faites<br />défiler</span><ArrowDown size={18} /></button></div><div className="hero-art">
-          <div className="hero-frame">
-            {/* Masqué sous 681 px : aucune image n'y est téléchargée. */}
-            <picture>
-              <source media="(max-width: 680px)" srcSet="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" />
-              {hero.image ? (
-                <img src={imageSrc(hero.image)} alt={hero.imageAlt} fetchPriority="high" />
-              ) : (
-                <img
-                  src="/assets/brand/connexion-office-1254.webp"
-                  srcSet="/assets/brand/connexion-office-640.webp 640w, /assets/brand/connexion-office-1254.webp 1254w"
-                  sizes="(max-width: 1400px) 46vw, 600px"
-                  alt={hero.imageAlt}
-                  fetchPriority="high"
-                />
-              )}
-            </picture>
-          </div>
-          <div className="art-note"><span className="art-note-symbol"><ArrowUpRight size={20} /></span><div>{rich(hero.note)}</div></div>
-          <div className="art-caption">
-            <span>{hero.captionLeft}</span>
-            <span>{hero.captionRight}</span>
-          </div>
-        </div>
-      </section>}
-      {offers.visible && <div role="region" id="home-offers" className="offer-strip container" aria-label="Nos domaines d’intervention">
+      <div className="pd">
+        <Opening />
+        {solutions.visible && <SoftwareShowcase />}
+        {expertises.visible && <ServiceList heading={editorial("accueil","expertises",expertises,{
+          eyebrow:"Nos prestations", title:"Créer, conseiller, *dépanner.*", text:"",
+        })} />}
+      </div>
+      {custom("offers") && offers.visible && <div role="region" id="home-offers" className="offer-strip container" aria-label="Nos domaines d’intervention">
         <span>{rich(offers.label)}</span>
         {services.map((service) => <PresentationLink address={service.presentationUrl} key={service.id} to={`/expertises/${service.id}`}><Icon name={service.icon} /><span>{service.name}<small>{(service.tags || []).join(" · ")}</small></span><Arrow /></PresentationLink>)}
       </div>}
-      {vision.visible && <section className="vision container">
+      {custom("vision") && vision.visible && <section className="vision container">
         <Eyebrow number="02">{vision.eyebrow}</Eyebrow>
         <div>
           <h2>{rich(vision.title)}</h2>
           <p>{rich(vision.text)}</p>
         </div>
       </section>}
-      {expertises.visible && <section className="expertises section dark">
-        <div className="container">
-          <div className="section-heading split">
-            <div>
-              <Eyebrow number="03">{expertises.eyebrow}</Eyebrow>
-              <h2>{rich(expertises.title)}</h2>
-            </div>
-            <p>{rich(expertises.text)}</p>
-          </div>
-          <ServiceCards />
-        </div>
-      </section>}
-      {solutions.visible && products.some(p => p.featured) && <section className="section container home-solutions">
+      {custom("solutions") && solutions.visible && products.some(p => p.featured) && <section className="section container home-solutions">
         <div className="section-heading split">
           <div>
             <Eyebrow number="04">{solutions.eyebrow}</Eyebrow>
@@ -597,7 +566,7 @@ function Home() {
           </Button>
         </div>
       </section>}
-      <Method content={method} />
+      {custom("method") && <Method content={method} />}
       {work.visible && featuredWork.length > 0 && <section className="section container home-realisations">
         <div className="section-heading split">
           <div>
@@ -612,7 +581,7 @@ function Home() {
         </div>
         <RealisationList items={featuredWork} cardLabel={workPage.heading.cardLabel} />
       </section>}
-      {training.visible && <section className="section container home-formations">
+      {training.visible && custom("formations") && <section className="section container home-formations">
         <div className="section-heading split">
           <div>
             <Eyebrow number="06">{training.eyebrow}</Eyebrow>
@@ -640,9 +609,8 @@ function Home() {
           </Button>
         </div>
       </section>}
-      <HomeCommerce />
       <FaqSection target="page:accueil" />
-      <ContactBand />
+      <div className="pd"><Invitation /></div>
     </>
   );
 }
@@ -1141,23 +1109,9 @@ function ExpertiseIndex() {
   return (
     <>
       <Breadcrumb items={[{ label: crumb("expertises") }]} />
-      {intro.visible && <section className="container page-heading expertise-intro">
-        <Eyebrow number="LE SAVOIR-FAIRE">{intro.eyebrow}</Eyebrow>
-        <h1>{rich(intro.title)}</h1>
-        {paragraphs(intro.text).map((p, i) => <p key={i}>{rich(p)}</p>)}
-      </section>}
-      {domains.visible && <section className="dark section">
-        <div className="container">
-          <div className="section-heading split">
-            <div>
-              <Eyebrow number="01">{domains.eyebrow}</Eyebrow>
-              <h2>{rich(domains.title)}</h2>
-            </div>
-            <p>{rich(domains.text)}</p>
-          </div>
-          <ServiceCards />
-        </div>
-      </section>}
+      {(intro.visible || domains.visible) && <div className="pd"><ServiceList index domains={domains} heading={intro.visible ? editorial("expertises","intro",intro,{
+        eyebrow:"Nos prestations", title:"De quoi avez-vous *besoin ?*", text:"",
+      }) : domains} /></div>}
       {panels.visible && <section className="section container expertise-panels">
         {services.map((service, i) => (
           <article className="expertise-panel" key={service.id}>
@@ -1434,7 +1388,11 @@ function Studio() {
 
 function Contact() {
   const [params] = useSearchParams();
-  const { hero, next } = usePage("contact").sections;
+  const { hero: originalHero, next } = usePage("contact").sections;
+  const hero = editorial("contact","hero",originalHero,{
+    title:"Parlons de\n*votre projet.*", eyebrow:"Contact",
+    text:"Un site à créer, un logiciel à choisir ou une difficulté informatique ? Décrivez-nous votre besoin.",
+  });
   const { company } = useSite().sections;
   const initial =
     params.get("formation") ||
@@ -1456,7 +1414,10 @@ function Contact() {
             {company.email}
             <Arrow />
           </a>
-          {next.visible && <div className="contact-next">
+        </div>
+        <ContactForm key={initial} initialSubject={initial} />
+        {next.visible && <div className="contact-next">
+            <img src="/assets/desk.webp" loading="lazy" alt="" />
             <h2>{next.title}</h2>
             {next.items.map((item, i) => (
               <p key={i}>
@@ -1464,8 +1425,7 @@ function Contact() {
               </p>
             ))}
           </div>}
-        </div>
-        <ContactForm initialSubject={initial} />
+
       </section>
       <FaqSection target="page:contact" />
     </>
@@ -1574,7 +1534,7 @@ export function Shell() {
 
   return (
     <>
-      {!PageMotion ? null : location.pathname.replace(/\/$/, "") === "/contact" ? <ContactHeader /> : (
+      {!PageMotion ? null : ["", "/contact", "/tarifs", "/expertises"].includes(location.pathname.replace(/\/$/, "")) ? <ContactHeader key={location.pathname} /> : (
         <React.Suspense fallback={null}><PageMotion pathname={location.pathname} /></React.Suspense>
       )}
       <RouteEffects />

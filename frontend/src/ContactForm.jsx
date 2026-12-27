@@ -1,4 +1,4 @@
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { ArrowUpRight, Check, CircleAlert, Download, Mail, Plus } from "lucide-react";
 import { contactEmail } from "../../shared/data.js";
 import {
@@ -126,6 +126,12 @@ export default function ContactForm({ initialSubject = "" }) {
   // Premier choix (expertise, « Formations », « Logiciels »…) ; `form.subject` reste le sujet précis.
   const [topic, setTopic] = useState(topicOf(initialSubject, catalog));
   const family = topicItems(topic, catalog);
+  const topicEdited = useRef(false);
+  useEffect(() => {
+    if (!knownInitial || topicEdited.current) return;
+    setTopic(topicOf(knownInitial, catalog));
+    setForm(previous => previous.subject === knownInitial ? previous : { ...previous, subject: knownInitial });
+  }, [knownInitial, catalog]);
   // Keep each subject's draft separately; only the selected subject is exported.
   const [drafts, setDrafts] = useState({});
   const [website, setWebsite] = useState(""); // champ piège anti-robots, invisible
@@ -154,12 +160,14 @@ export default function ContactForm({ initialSubject = "" }) {
   const update = (event) => {
     const { name, value } = event.target;
     event.target.setCustomValidity("");
+    if (name === "subject") topicEdited.current = true;
     setForm(previous => ({ ...previous, [name]: value }));
     edited();
   };
   const updateTopic = (event) => {
     const { value } = event.target;
     event.target.setCustomValidity("");
+    topicEdited.current = true;
     setTopic(value);
     // Une famille attend le choix précis dans la seconde liste ; sinon le choix est le sujet.
     setForm(previous => ({ ...previous, subject: topicItems(value, catalog) ? "" : value }));
@@ -289,21 +297,7 @@ export default function ContactForm({ initialSubject = "" }) {
       <h2>{formText.title}</h2>
       <p className="form-intro">{formIntro(formText.intro)}</p>
       <section className="form-step">
-      <StepTitle number="01">{formText.stepContact}</StepTitle>
-      <div className="form-row">
-        <label><span className="field-label">Votre prénom <span className="required" aria-hidden="true">*</span></span><input name="given_name" autoComplete="given-name" value={form.given_name} onChange={update} required maxLength={80} disabled={sending} /></label>
-        <label><span className="field-label">Votre nom <span className="required" aria-hidden="true">*</span></span><input name="family_name" autoComplete="family-name" value={form.family_name} onChange={update} required maxLength={80} disabled={sending} /></label>
-      </div>
-      <div className="form-row">
-        <label><span className="field-label">Votre entreprise <small>(facultatif)</small></span><input name="company" autoComplete="organization" value={form.company} onChange={update} maxLength={150} disabled={sending} /></label>
-        <label><span className="field-label">Votre e-mail <span className="required" aria-hidden="true">*</span></span><input type="email" name="email" autoComplete="email" value={form.email} onChange={update} required maxLength={200} disabled={sending} /></label>
-      </div>
-      </section>
-      <div className="contact-trap" aria-hidden="true">
-        <label>Ne pas remplir ce champ<input name="website" tabIndex={-1} autoComplete="off" value={website} onChange={event => setWebsite(event.target.value)} /></label>
-      </div>
-      <section className="form-step">
-      <StepTitle number="02">{formText.stepSubject}</StepTitle>
+      <StepTitle number="01">{formText.stepSubject}</StepTitle>
       <label><span className="field-label">De quoi souhaitez-vous parler ? <span className="required" aria-hidden="true">*</span></span>
         <select name="topic" value={topic} onChange={updateTopic} required aria-describedby="subject-help" disabled={sending} data-empty={topic ? undefined : ""}>
           <option value="">Choisir un sujet</option>
@@ -322,6 +316,20 @@ export default function ContactForm({ initialSubject = "" }) {
         {form.subject ? (requiredFields.length ? `${requiredFields.length} question${requiredFields.length > 1 ? "s" : ""} essentielle${requiredFields.length > 1 ? "s" : ""} ci-dessous, le reste est facultatif.` : "Les précisions ci-dessous sont facultatives.") : family ? (topic === "Formations" ? "Les formations sont classées par thème. Choisissez celle qui vous intéresse pour afficher les questions." : "Les logiciels sont classés par usage. Choisissez celui qui vous intéresse pour afficher les questions.") : "Vous hésitez ? Choisissez « Autre besoin » et expliquez votre situation."}
       </p>
       </section>
+      <section className="form-step">
+      <StepTitle number="02">{formText.stepContact}</StepTitle>
+      <div className="form-row">
+        <label><span className="field-label">Votre prénom <span className="required" aria-hidden="true">*</span></span><input name="given_name" autoComplete="given-name" value={form.given_name} onChange={update} required maxLength={80} disabled={sending} /></label>
+        <label><span className="field-label">Votre nom <span className="required" aria-hidden="true">*</span></span><input name="family_name" autoComplete="family-name" value={form.family_name} onChange={update} required maxLength={80} disabled={sending} /></label>
+      </div>
+      <div className="form-row">
+        <label><span className="field-label">Votre entreprise <small>(facultatif)</small></span><input name="company" autoComplete="organization" value={form.company} onChange={update} maxLength={150} disabled={sending} /></label>
+        <label><span className="field-label">Votre e-mail <span className="required" aria-hidden="true">*</span></span><input type="email" name="email" autoComplete="email" value={form.email} onChange={update} required maxLength={200} disabled={sending} /></label>
+      </div>
+      </section>
+      <div className="contact-trap" aria-hidden="true">
+        <label>Ne pas remplir ce champ<input name="website" tabIndex={-1} autoComplete="off" value={website} onChange={event => setWebsite(event.target.value)} /></label>
+      </div>
       {form.subject && <fieldset className="form-step contact-questions" key={form.subject}>
         <StepTitle number="03" as="legend">{schema.title}</StepTitle>
         <p className="contact-question-help">{schema.hint}</p>
