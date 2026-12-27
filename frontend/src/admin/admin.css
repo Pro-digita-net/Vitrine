@@ -403,3 +403,18 @@ textarea.a-input { resize: vertical; line-height: 1.5; }
   .a-notice > .a-btn { grid-column:1 / -1; width:100%; white-space:normal; }
   .a-index a { display:flex; align-items:center; min-height:44px; }
 }
+
+details > summary { list-style: none; cursor: pointer; }
+details > summary::-webkit-details-marker { display: none; }
+details > summary:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+details:not(.publishedContext, .contact-optional, .a-method) > summary:not(:has(svg)) {
+  display: flex; align-items: center; justify-content: space-between; gap: .75rem;
+  padding: .6rem .8rem; min-height: 44px; border-radius: .65rem;
+  background: color-mix(in srgb, currentColor 6%, transparent); font-weight: 600;
+}
+details:not(.publishedContext, .contact-optional, .a-method) > summary:not(:has(svg))::after {
+  content: ""; flex: none; width: 1rem; height: 1rem;
+  background: linear-gradient(currentColor 0 0) center / 100% 2px no-repeat,
+              linear-gradient(currentColor 0 0) center / 2px 100% no-repeat;
+}
+details[open] > summary:not(:has(svg))::after { background-size: 100% 2px, 0 0; }
