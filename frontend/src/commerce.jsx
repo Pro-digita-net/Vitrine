@@ -1,3 +1,4 @@
+import { PresentationLink } from "./PresentationChoice.jsx";
 import React, { useMemo } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { ArrowRight, ArrowUpRight, Check } from "lucide-react";
@@ -231,7 +232,7 @@ export function CommerceDetail() {
             {product.demo_url && <Button to={product.demo_url} secondary>{hero.demoLabel}</Button>}
             <Button to={`/contact?solution=${encodeURIComponent(product.name)}`} secondary>{hero.contactLabel}</Button>
           </div>
-          {presentation && <p><Link className="quiet-link" to={"/solutions/" + presentation.id}>Présentation et ressources <Arrow /></Link></p>}
+          {presentation && <p><PresentationLink address={presentation.presentationUrl} className="quiet-link" to={"/solutions/" + presentation.id}>Présentation et ressources <Arrow /></PresentationLink></p>}
           {product.docs_url && <p><a className="quiet-link" href={product.docs_url} target="_blank" rel="noopener noreferrer">Documentation <ArrowUpRight size={16} /></a></p>}
         </div>
         {(presentation?.logoUrl || product.logo_url) && <img className="detail-visual" src={presentation?.logoUrl || product.logo_url} alt="" />}

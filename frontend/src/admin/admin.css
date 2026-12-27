@@ -418,3 +418,10 @@ details:not(.publishedContext, .contact-optional, .a-method) > summary:not(:has(
               linear-gradient(currentColor 0 0) center / 2px 100% no-repeat;
 }
 details[open] > summary:not(:has(svg))::after { background-size: 100% 2px, 0 0; }
+
+.a-presentation { min-width: 0; margin: 0; padding: 18px; gap: 8px; }
+.a-presentation legend { font-weight: 650; padding-inline: 5px; }
+.a-presentation label:has(input[type=radio]) { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; }
+.a-presentation input[type=radio] { width: 18px; height: 18px; margin: 0; }
+.a-presentation code { color: var(--muted); overflow-wrap: anywhere; }
+.a-presentation .a-input { margin-top: 6px; }

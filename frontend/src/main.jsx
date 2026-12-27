@@ -1,3 +1,4 @@
+import { PresentationLink } from "./PresentationChoice.jsx";
 import React, { useEffect, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -260,7 +261,7 @@ function Breadcrumb({ items }) {
 function ProductCard({ product }) {
   const { cardLabel } = usePage("solutions").sections.search;
   return (
-    <Link className="product-card" to={`/solutions/${product.id}`}>
+    <PresentationLink address={product.presentationUrl} className="product-card" to={`/solutions/${product.id}`}>
       {(product.image || product.logoUrl) && <img loading="lazy" decoding="async" className="detail-visual" src={product.image || product.logoUrl} alt={product.imageAlt || ""} />}
       <div className="product-info">
         <div className="product-meta"><span className="category-label">{product.category}</span></div>
@@ -275,7 +276,7 @@ function ProductCard({ product }) {
           {cardLabel} <ArrowRight size={16} />
         </span>
       </div>
-    </Link>
+    </PresentationLink>
   );
 }
 function FormationPreview({ formation, large = false }) {
@@ -332,7 +333,7 @@ function FormationPreview({ formation, large = false }) {
 function FormationCard({ formation }) {
   const { cardLabel } = usePage("formations").sections.search;
   return (
-    <Link className="product-card" to={`/formations/${formation.id}`}>
+    <PresentationLink address={formation.presentationUrl} className="product-card" to={`/formations/${formation.id}`}>
       <div className="product-art">
         <FormationPreview formation={formation} />
         <span className="preview-label">Aperçu illustratif</span>
@@ -356,7 +357,7 @@ function FormationCard({ formation }) {
           {cardLabel} <ArrowRight size={16} />
         </span>
       </div>
-    </Link>
+    </PresentationLink>
   );
 }
 /** Numéro affiché d'une expertise : saisi, sinon position (01, 02…). */
@@ -367,7 +368,7 @@ function ServiceCards() {
   return (
     <div className="services-grid">
       {services.map((service, i) => (
-        <Link
+        <PresentationLink address={service.presentationUrl}
           className="service-card"
           to={`/expertises/${service.id}`}
           key={service.id}
@@ -382,7 +383,7 @@ function ServiceCards() {
           <span className="text-link">
             {cardLabel} <Arrow />
           </span>
-        </Link>
+        </PresentationLink>
       ))}
     </div>
   );
@@ -547,7 +548,7 @@ function Home() {
       </section>}
       {offers.visible && <div role="region" id="home-offers" className="offer-strip container" aria-label="Nos domaines d’intervention">
         <span>{rich(offers.label)}</span>
-        {services.map((service) => <Link key={service.id} to={`/expertises/${service.id}`}><Icon name={service.icon} /><span>{service.name}<small>{(service.tags || []).join(" · ")}</small></span><Arrow /></Link>)}
+        {services.map((service) => <PresentationLink address={service.presentationUrl} key={service.id} to={`/expertises/${service.id}`}><Icon name={service.icon} /><span>{service.name}<small>{(service.tags || []).join(" · ")}</small></span><Arrow /></PresentationLink>)}
       </div>}
       {vision.visible && <section className="vision container">
         <Eyebrow number="02">{vision.eyebrow}</Eyebrow>
@@ -853,7 +854,7 @@ function ProductDetail() {
             .filter((p) => p.id !== id)
             .slice(0, 3)
             .map((p) => (
-              <Link
+              <PresentationLink address={p.presentationUrl}
                 to={`/solutions/${p.id}`}
                 className="related-card"
                 key={p.id}
@@ -862,7 +863,7 @@ function ProductDetail() {
                 <span>{p.category}</span>
                 <h3>{p.name}</h3>
                 <Arrow />
-              </Link>
+              </PresentationLink>
             ))}
         </div>
       </section>}
@@ -1116,7 +1117,7 @@ function FormationDetail() {
             .filter((f) => f.id !== id)
             .slice(0, 3)
             .map((f) => (
-              <Link
+              <PresentationLink address={f.presentationUrl}
                 to={`/formations/${f.id}`}
                 className="related-card"
                 key={f.id}
@@ -1125,7 +1126,7 @@ function FormationDetail() {
                 <span>{f.category}</span>
                 <h3>{f.name}</h3>
                 <Arrow />
-              </Link>
+              </PresentationLink>
             ))}
         </div>
       </section>}
@@ -1169,13 +1170,9 @@ function ExpertiseIndex() {
               <p>{service.description}</p>
               {service.price && <p className="expertise-price">{service.price}</p>}
               <div className="expertise-panel-actions">
-                <Button
-                  to={`/expertises/${service.id}`}
-                  secondary
-                  className="expertise-panel-cta"
-                >
-                  {panels.ctaLabel}
-                </Button>
+                <PresentationLink address={service.presentationUrl} to={`/expertises/${service.id}`} className="button secondary expertise-panel-cta">
+                  {panels.ctaLabel} <Arrow />
+                </PresentationLink>
                 {service.id === "conseil-it" && (
                   <Link className="quiet-link" to="/formations">
                     {panels.formationsLabel} <Arrow />
@@ -1391,7 +1388,7 @@ function RealisationDetail() {
         {related.length > 0 && <div>
           <Eyebrow number="02">{detail.servicesLabel}</Eyebrow>
           <ul className="questions-list">
-            {related.map((s) => <li key={s.id}><Check aria-hidden="true" /><Link to={`/expertises/${s.id}`}>{s.name}</Link></li>)}
+            {related.map((s) => <li key={s.id}><Check aria-hidden="true" /><PresentationLink address={s.presentationUrl} to={`/expertises/${s.id}`}>{s.name}</PresentationLink></li>)}
           </ul>
         </div>}
       </section>}

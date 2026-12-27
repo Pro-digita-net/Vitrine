@@ -1,3 +1,5 @@
+import { PresentationChoice } from "../../PresentationChoice.jsx";
+import { PRESENTED, presentationUrl } from "../../../../shared/presentation.js";
 import { formatPrice } from "../../../../shared/commerceCatalog.js";
 import React, { useEffect, useMemo, useState } from "react";
 import { Link, NavLink, useNavigate, useParams } from "react-router-dom";
@@ -189,7 +191,7 @@ function SoftwareList() {
         </div>
         <div><strong>{commercialStates[app.state]} · {app.catalogSource !== "core" ? "Catalogue indisponible" : app.product && !archived ? app.product.offers.length + " offre(s) publiée(s)" : "Hors catalogue public"}</strong>
           {reason && <p className="a-sub">{reason}</p>}
-          <small className="a-sub">{row ? "/solutions/" + row.slug : "Aucune présentation enregistrée"}</small></div>
+          <small className="a-sub">{row ? presentationUrl(row.draft?.presentationUrl) || "/solutions/" + row.slug : "Aucune présentation enregistrée"}</small></div>
         <div className="software-actions">
           {write && linked.length > 1 && index >= 0 && <><Button variant="ghost" icon={ArrowUp} disabled={!index || busy} aria-label="Monter" onClick={() => move(index,-1)} /><Button variant="ghost" icon={ArrowDown} disabled={index === linked.length-1 || busy} aria-label="Descendre" onClick={() => move(index,1)} /></>}
           {row?.published_revision_id && me.can("cms.publish") && <Button variant="ghost" icon={PowerOff} disabled={busy} onClick={() => change(() => cms.action(row,"unpublish"))}>Dépublier</Button>}
@@ -429,8 +431,13 @@ function ItemEditor({ collection, cat, id }) {
 
   const save = async () => {
     if ((!software && !String(state[nameKey] ?? "").trim()) || (collection === "faq" && !String(state.answer ?? "").trim())) { await confirm({ title: collection === "faq" ? "Question et réponse requises" : "Nom requis", message: "Complétez ce champ avant d’enregistrer.", confirmLabel: "Compris" }); return null; }
+    if (PRESENTED.includes(collection) && state.presentationUrl != null && !presentationUrl(state.presentationUrl)) {
+      await confirm({ title: "Adresse de présentation invalide", message: "Utilisez une adresse HTTPS publique sans identifiants.", confirmLabel: "Compris" });
+      return null;
+    }
     const draft = cleanDraft(cat, state, effectiveSlug);
-    if (software) for (const key of Object.keys(draft)) if (!allFields(cat).some(f => f.key === key)) delete draft[key];
+    if (software) for (const key of Object.keys(draft)) if (key !== "presentationUrl" && !allFields(cat).some(f => f.key === key)) delete draft[key];
+    if (PRESENTED.includes(collection)) draft.presentationUrl = presentationUrl(state.presentationUrl);
     if (isNew) {
       const created = await run("save", () => cms.create({ collection, core_application_code: app?.code, slug: effectiveSlug, sort_order: (data.rows ?? []).length, draft }), "Brouillon créé (inactif tant qu’il n’est pas publié).");
       if (created) navigate(`${baseOf(collection)}/${collection}/${created.id}`, { replace: true });
@@ -480,6 +487,9 @@ function ItemEditor({ collection, cat, id }) {
               </Field>
             </section>
           )}
+          {PRESENTED.includes(collection) && <PresentationChoice path={cat.path + "/" + (effectiveSlug || "…")}
+            address={state.presentationUrl} disabled={!canWrite || !!entry?.archived_at || !!busy}
+            onChange={address => set("presentationUrl", address)} />}
           {cat.groups.map((group) => (
             <section key={group.title} className="a-card">
               <header className="a-card-head"><h2>{group.title}</h2></header>
