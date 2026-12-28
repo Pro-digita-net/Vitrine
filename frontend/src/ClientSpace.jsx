@@ -47,12 +47,24 @@ const config = window.__CLIENT_SPACE_CONFIG__;
 const header = <Header embedded />;
 function ClientFooter() {
   const { pathname } = useLocation();
-  return /^\/(connexion|inscription|mot-de-passe-oublie)\/?$/i.test(pathname) ? null : <Footer />;
+  const choosing = /^\/choisir-organisation\/?$/i.test(pathname);
+  const [secondFactor, setSecondFactor] = React.useState(false);
+  React.useLayoutEffect(() => {
+    if (!choosing) return;
+    // RC10 replaces the chooser in place. Only the MFA panel wraps its heading in an alert.
+    const sync = () => setSecondFactor(!!root.querySelector('main [role="alert"] > h1'));
+    const observer = new MutationObserver(sync);
+    observer.observe(root, { subtree: true, childList: true, attributeFilter: ["role"] });
+    sync();
+    return () => observer.disconnect();
+  }, [choosing]);
+  const access = /^\/(connexion|inscription|mot-de-passe-oublie|auth\/callback|invitation)\/?$/i.test(pathname);
+  return access || (choosing && secondFactor) ? null : <Footer />;
 }
 const footer = <ClientFooter />;
 createRoot(root).render(
   <ContentProvider>
-    {config ? <ClientSpace {...config} header={<>{header}<AccountTransitions /><SelectionLabel /><AccountGuide /></>} footer={footer} />
+    {config ? <ClientSpace {...config} directLogin header={<>{header}<AccountTransitions /><SelectionLabel /><AccountGuide /></>} footer={footer} />
       : <BrowserRouter>{header}<main id="main" tabIndex={-1} className="pd-client-unavailable">
         <h1>L’espace client est momentanément indisponible.</h1>
         <a href="/contact">Contacter ProDigital</a>

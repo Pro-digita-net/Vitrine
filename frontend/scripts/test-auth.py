@@ -15,9 +15,13 @@ offer = "/souscrire?application=atlas&plan=pro&interval=year&quantity=5&option=a
 
 def serve(route):
     url = route.request.url
-    if url.startswith(issuer + "/.well-known/"):
+    if url.startswith(config["coreUrl"]) and route.request.method == "POST":
+        route.fulfill(status=403, json={"error":{"code":"forbidden","message":"Multifacteur requis"}},
+                      headers={"Access-Control-Allow-Origin":base})
+    elif url.startswith(issuer + "/.well-known/"):
         discovery.append(route)
     elif url.startswith(issuer + "/"):
+        opened.append(url)
         route.fulfill(status=204)
     elif url.startswith(base + "/espace-client/"):
         route.fulfill(path=dist / "espace-client.html", content_type="text/html")
@@ -39,13 +43,26 @@ def shot(name):
 with sync_playwright() as pw:
     browser = pw.chromium.launch()
     for width, height in [(1440,900), (820,1180), (390,844), (320,640)]:
-        discovery, errors = [], []
+        discovery, errors, opened = [], [], []
         page = browser.new_page(viewport=dict(width=width,height=height), locale="fr-FR")
         page.set_default_timeout(5000)
         page.route("**/*", serve)
         page.on("pageerror", lambda e: errors.append(str(e)))
         page.clock.install()
+        def asked():
+            for _ in range(50):
+                if discovery: return
+                page.wait_for_timeout(100)
+            raise AssertionError("no discovery request")
+        def refuse():
+            """Core identity unreachable: the access screen returns with its buttons and a message."""
+            asked()
+            discovery.pop().fulfill(status=503, headers={"Access-Control-Allow-Origin":base})
         page.goto(base+"/espace-client/connexion")
+        # Direct access: the form opens without a click, no button meanwhile.
+        page.locator('main [aria-busy="true"]').wait_for(state="attached")
+        assert not page.locator("main button").count()
+        refuse()
         login = page.get_by_role("button", name="Se connecter avec ProDigital")
         create = page.locator('main a[href$="/inscription"]')
         login.wait_for()
@@ -63,7 +80,10 @@ with sync_playwright() as pw:
         page.keyboard.press("Enter")
         page.wait_for_url("**/inscription")
         assert not page.locator("footer").count()
+        refuse()
+        page.get_by_role("button", name="Créer mon compte").wait_for()
         page.go_back()
+        refuse()
         login.wait_for()
         page.emulate_media(reduced_motion="reduce" if width in (320,820) else "no-preference")
         login.click()
@@ -82,6 +102,14 @@ with sync_playwright() as pw:
         page.locator('main [role="alert"]').wait_for()
         wait.wait_for(state="detached")
         shot("erreur")
+        page.goto(base+"/espace-client/connexion")
+        asked()
+        discovery.pop().fulfill(json=dict(issuer=issuer, authorization_endpoint=issuer+"/auth"),
+            headers={"Access-Control-Allow-Origin":base})
+        for _ in range(50):
+            if opened: break
+            page.wait_for_timeout(100)
+        assert all(part in opened[-1] for part in ["code_challenge_method=S256", "state=", "nonce=", "response_type=code"])
         page.goto(base+"/espace-client"+offer)
         page.locator(".pd-choice").wait_for()
         assert "Atlas · Pro · Annuel" in page.locator(".pd-choice").inner_text()
@@ -94,7 +122,8 @@ with sync_playwright() as pw:
         assert page.evaluate("JSON.parse(localStorage.getItem('pda.oidc.resume')).returnTo") == offer
         page.goto(base+"/espace-client/auth/callback?error=access_denied")
         page.locator('main [role="alert"]').wait_for()
-        assert page.locator("footer").count() and not wait.count()
+        assert not page.locator("footer, pd-wait").count()
+        shot("retour")
         # A stalled initial load on an OIDC callback must never offer a replay.
         page.evaluate("""() => {
             document.body.append(document.createElement('pd-wait'));
@@ -102,6 +131,19 @@ with sync_playwright() as pw:
         page.clock.fast_forward(16000)
         page.locator("pd-wait dialog a").wait_for()
         assert not page.locator("pd-wait button, pd-wait svg").count()
+        page.goto(base+"/espace-client/invitation")
+        page.get_by_role("heading", name="Invitation", exact=True).wait_for()
+        assert not page.locator("footer").count()
+        page.evaluate("""sessionStorage.setItem('pda.org.choice', JSON.stringify({
+            idToken:'simulation', organizations:[{slug:'test',name:'Entreprise test'}]
+        }))""")
+        page.goto(base+"/espace-client/choisir-organisation")
+        page.locator("footer").wait_for()
+        page.get_by_role("button", name="Entreprise test").click()
+        page.locator('main [role="alert"] > h1').wait_for()
+        page.locator("footer").wait_for(state="detached")
+        assert not page.locator('input[type="password"], iframe').count()
+        shot("double-authentification")
         assert not errors, errors
         print(width, "OK", flush=True)
         page.close()
