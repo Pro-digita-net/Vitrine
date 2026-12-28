@@ -11,9 +11,19 @@ for(const path of Object.keys(pages)){
  assert(html.includes('property="og:title"'),path+' partage social');
  if (path === '/souscrire') assert(html.includes('noindex'), path+' doit rester hors index');
  else assert(!html.includes('noindex'),path+' indexable');
+ const navbar=html.match(/<header class="header".*?<\/header>/s)?.[0];
+ assert(navbar,path+' navigation absente');
+ assert.equal((navbar.match(/href="\/espace-client\/connexion"/g)||[]).length,1,path+' lien client unique');
+ assert.equal((navbar.match(/href="\/"/g)||[]).length,2,path+' logo et studio vers accueil');
+ assert(!navbar.includes('href="/studio"'));
+ if(path==='/') {
+  assert.match(navbar,/aria-current="page"[^>]*>Le studio/);
+  const strip=html.match(/<nav class="service-shortcuts".*?<\/nav>/s)?.[0];
+  assert.equal((strip?.match(/<a /g)||[]).length,3,'Trois prestations sans catalogue');
+ }
  const title=html.match(/<title>(.*?)<\/title>/s)?.[1];assert(title && !titles.has(title),path+' titre unique');titles.add(title);
  for(const [,url] of html.matchAll(/href="(\/[^"#?]*)(?:[?#][^"]*)?"/g)){
-  if(url==='/espace-client/') await access(new URL('../dist/espace-client.html',import.meta.url));
+  if(url==='/espace-client/' || url==='/espace-client/connexion') await access(new URL('../dist/espace-client.html',import.meta.url));
   else if(url.startsWith('/assets/')||url==='/favicon.svg') await access(new URL(url.slice(1),root));
   else assert(pages[url],path+' lien interne inconnu '+url);
  }

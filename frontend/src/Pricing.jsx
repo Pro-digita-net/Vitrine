@@ -53,7 +53,7 @@ function PathToAccount({ account, path, children }) {
 }
 
 function Configure({ product, offer, interval, currency, account, onClose, choose }) {
-  const [quantity, setQuantity] = useState(offer.min_licenses ?? 1);
+  const [quantity, setQuantity] = useState(offer.prices.find(p => p.interval === interval && p.currency === currency)?.starting?.licenses ?? offer.min_licenses ?? 1);
   const [chosen, setChosen] = useState({});
   const [retry, setRetry] = useState(0);
   const modules = product.offers.filter(o => o.kind === "option" && offer.compatible_options.includes(o.code));
@@ -117,6 +117,33 @@ function Configure({ product, offer, interval, currency, account, onClose, choos
 }
 
 const states = { included:"Incluse", excluded:"Non incluse", option:"À la carte", unlimited:"Illimité" };
+function licenseInfo(offer, published, price) {
+  const limits = published?.licenses;
+  const included = limits?.included ?? price?.licenses?.included ?? price?.starting?.licenses;
+  const max = limits?.max ?? offer.max_licenses;
+  const extra = price?.licenses?.extra_amount_cents ?? (price?.interval === "month" ? limits?.extra_amount_cents : null);
+  const unit = price?.tax?.regime === "vat"
+    ? price.tax_behavior === "inclusive" ? " TTC" : price.tax_behavior === "exclusive" ? " HT" : ""
+    : "";
+  return {
+    included, max,
+    supplement: Number.isFinite(extra) && extra > 0 && periodName[price.interval]
+      ? formatMoney(extra, price.currency) + unit + " / " + periodName[price.interval] : null,
+  };
+}
+
+function comparisonGroups(offers, published, categories, interval, currency) {
+  const limits = offers.map(offer => licenseInfo(offer, published.find(o => o.code === offer.code),
+    offer.prices.find(p => p.interval === interval && p.currency === currency)));
+  const rows = [["included","Licences comprises"],["max","Plafond de licences"],["supplement","Par licence supplémentaire"]]
+    .filter(([key]) => limits.some(item => item[key] != null))
+    .map(([code,name]) => ({ code, name, cells:Object.fromEntries(offers.map((offer,i) => [offer.code,{ value:limits[i][code] }])) }));
+  const quotas = categories.flatMap(group => group.rows.filter(row => row.kind === "quota"));
+  const features = categories.map(group => ({ ...group, rows:group.rows.filter(row => row.kind !== "quota") }));
+  return [{ code:"license-terms", name:"Licences", rows },
+    { code:"usage-limits", name:"Quotas et limites", rows:quotas }, ...features].filter(group => group.rows.length);
+}
+
 function Matrix({ offers, groups }) {
   const [filter, setFilter] = useState("");
   const query = filter.toLocaleLowerCase("fr").trim();
@@ -126,16 +153,18 @@ function Matrix({ offers, groups }) {
   }, [Boolean(groups.length)]);
   if (!groups.length) return null;
   return <section className="matrix" id="comparatif">
-    <h2>Comparer les fonctionnalités</h2>
-    <label>Rechercher une fonctionnalité<input type="search" value={filter} onChange={e => setFilter(e.target.value)} /></label>
-    {!shown.length ? <p role="status">Aucune fonctionnalité trouvée.</p> :
+    <h2>Comparer les offres</h2>
+    <label>Rechercher un quota ou une fonctionnalité<input type="search" value={filter} onChange={e => setFilter(e.target.value)} /></label>
+    {!shown.length ? <p role="status">Aucun résultat.</p> :
     <div className="matrix-scroll" tabIndex={0} role="region" aria-label="Comparatif des fonctionnalités, défilement horizontal">
-      <table><thead><tr><th scope="col">Fonctionnalités</th>{offers.map(o => <th key={o.code} scope="col">{o.name}</th>)}</tr></thead>
+      <table><thead><tr><th scope="col">Critères</th>{offers.map(o => <th key={o.code} scope="col">{o.name}</th>)}</tr></thead>
       {shown.map(group => <tbody key={group.code}>
         <tr><th scope="rowgroup" colSpan={offers.length+1}>{group.name}</th></tr>
         {group.rows.map(row => <tr key={row.code}>
           <th scope="row">{row.name}{row.description && <small>{row.description}</small>}</th>
-          {offers.map(o => {
+          {offers.length > 1 && row.kind === "feature" && offers.every(o => row.cells[o.code]?.state === "included")
+            ? <td colSpan={offers.length}><Check size={16} aria-hidden="true" />Incluse dans toutes les offres</td>
+            : offers.map(o => {
             const cell = row.cells[o.code];
             return <td key={o.code}>{cell?.state === "included" && <Check size={16} aria-hidden="true" />}
               {cell?.text || states[cell?.state] || (cell?.value ?? "—")}</td>;
@@ -170,9 +199,10 @@ export function ProductPricing({ product, account }) {
   const result = usePublicData(url, null, retry);
   const comparison = !result.busy && result.data?.application === product.application && result.data.currency === currency ? result.data : null;
   const published = comparison?.offers || [];
-  const groups = comparison?.categories || fallbackGroups(product, plans);
+  const categories = comparison?.categories || fallbackGroups(product, plans);
   const available = ["month","year"].filter(key => plans.some(o => o.prices.some(p => p.interval === key && p.currency === currency)));
   const interval = available.includes(period) ? period : available[0];
+  const groups = comparisonGroups(plans, published, categories, interval, currency);
   const configured = plans.find(o => o.code === config && o.prices.some(p => p.interval === interval && p.currency === currency));
   const selectPlan = code => {
     setConfig(code);
@@ -189,13 +219,13 @@ export function ProductPricing({ product, account }) {
   return <>
     <div className="rate-top"><h2>Les offres <em>{product.name}</em></h2>{filters}</div>
     {result.failed && !result.busy && plans.some(o => o.offer_type) && <p role="status">Comparatif détaillé indisponible. <button className="rate-link" onClick={() => setRetry(retry+1)}>Réessayer</button></p>}
-    <div className="rate-list" aria-label="Offres" role="region">
+    <div className="rate-list" data-count={plans.length} aria-label="Offres" role="region">
       {plans.map(offer => {
         const detail = published.find(o => o.code === offer.code);
         const price = offer.prices.find(p => p.currency === currency && p.interval === interval);
         const value = detail?.prices?.[interval];
         const from = detail?.from ?? (offer.offer_type === "custom" || (price?.starting?.licenses != null && offer.max_licenses > price.starting.licenses));
-        const count = detail?.licenses?.included ?? price?.starting?.licenses;
+        const {included:count, max, supplement} = licenseInfo(offer, detail, price);
 
         const trial = detail?.trial_days ?? offer.trial_days;
         const custom = offer.offer_type === "custom";
@@ -206,6 +236,8 @@ export function ProductPricing({ product, account }) {
         return <article key={offer.code} className={offer.highlighted || selected ? "rate featured" : "rate"}>
           <div><h3>{offer.name}</h3>
             {count != null && <span>{count} licence{count>1 ? "s" : ""} incluse{count>1 ? "s" : ""}</span>}
+            {max != null && count != null && max > count && <span>Jusqu’à {max} licences</span>}
+            {supplement && <span>Licence supplémentaire · {supplement}</span>}
             {trial > 0 && <span>Essai de {trial} jour{trial>1 ? "s" : ""}</span>}
           </div>
           <div>{from && !selected && price && price.starting !== null && <span>À partir de</span>}
@@ -218,7 +250,7 @@ export function ProductPricing({ product, account }) {
           <div>{selected && <span>Votre choix · {quantity} licence{quantity>1?"s":""}</span>}
             {purchasable && (!custom || selected) && <a className="rate-action" aria-label={"Souscrire à "+offer.name} href={subscribeHref({account, application:product.application,plan:offer.code,interval,currency,quantity})}>Souscrire <ArrowRight size={18}/></a>}
             {purchasable && !custom && trial > 0 && <a className="rate-link" href={subscribeHref({account, application:product.application,plan:offer.code,interval,currency,quantity,trial:true})}>Essayer {offer.name}</a>}
-            {purchasable && (custom || from) && <button className={custom ? "rate-action" : "rate-link"} onClick={() => selectPlan(offer.code)}>{custom ? "Configurer" : "Ajuster les licences"}</button>}
+            {purchasable && (custom || from || max > count || supplement) && <button className={custom ? "rate-action" : "rate-link"} onClick={() => selectPlan(offer.code)}>{custom ? "Configurer" : "Ajuster les licences"}</button>}
             {price && price.starting === null && <Link className="rate-link" to={"/contact?solution="+encodeURIComponent(product.name)}>Demander un devis</Link>}
           </div>
         </article>;

@@ -2,7 +2,25 @@
 
 Branche `astra/vitrine-refonte` basée sur `commercial/refonte-2026-12` à 53bb14d (PR #10). Conserver cette base pour la recette. Les changements portent sur frontend et les fonctions de transformation du catalogue dans shared. Aucun changement dans backend.
 
-## Remise à Tech du 28 décembre 2026
+## Dernière passe frontend après 591626e
+
+Cette passe reste dans frontend. La version qualifiée 591626e et son banc 5287 restent disponibles. La nouvelle Vitrine est testable à http://127.0.0.1:5398/ sur le poste de recette. Le lanceur local audit/cloture-vite.mjs passe les appels publics au port 5286 et renvoie la navigation Account vers l’origine 5287 enregistrée auprès du Keycloak de test. Cette redirection ne fait pas partie du code livré.
+
+### Validé sur cette branche
+
+- Barre de navigation à 1 385 × 91 px selon la référence reçue. Le logo et Le studio ouvrent la racine. Les quatre destinations et leurs intitulés sont fixes. Le CMS conserve la visibilité du menu et les ancres ou filtres des sections, sans réintroduire les anciens liens en double. Le lien client ouvre la connexion intégrée.
+- Trois prestations indépendantes du catalogue, avec contact de secours si une fiche manque. Le bloc logiciel disparaît sur confirmation d’un catalogue Core vide. En cas de panne, le mécanisme de présentation éditoriale reste sans prix et sans souscription.
+- Grille ajustée au nombre d’offres publiées. Licences incluses, maximum, supplément par période, quotas et limites en tête du comparatif. Les fonctionnalités sont regroupées seulement si Core les confirme incluses dans toutes les offres. Test à trois colonnes en filtrant les réponses dans Playwright, sans renommer ni republier les offres du banc.
+- Build navigateur et rendu serveur, 22 pages SEO. 28 vues Playwright avec axe en 320, 390, 820 et 1440 px. Sur la RC6 qualifiée, connexion réelle avec le compte de recette, puis 9 contrôles des écrans compte, consommations et abonnements aux trois largeurs principales. Aucun défaut signalé par axe ni débordement horizontal constaté sur cet échantillon.
+- Navigation au clavier, menu mobile, Échap, lien vers Keycloak, accès aux trois prestations, catalogue vide et indisponibilité vérifiés. Sélection annuelle et transmission de la quantité vérifiées sans achat.
+
+### Raccordements en attente de Claude
+
+1. Account RC6 ne publie pas d’interface d’identité pour la navbar publique. Le composant ClientNavigation reste en mode visiteur. Une fois la nouvelle archive remise, vérifier son SHA de source et son empreinte avant installation. Raccorder après le montage côté navigateur le nom, les destinations autorisées (logiciels, facturation, profil, paramètres) et la déconnexion fournis par Account. Ne pas mettre ces valeurs dans le HTML public, ne pas interroger le stockage d’Account. Tester la révocation, le changement de droits, le retour sur la Vitrine et les deux états du menu avec une session réelle.
+2. CreditPanel est un composant de présentation non monté. Il attend les libellés, montants, soldes, dates, alertes et confirmations émis par le fournisseur. La sélection seule ne déclenche aucun achat. Le contrôle final appartient à Account. Si la prochaine version du paquet intègre déjà la recharge, privilégier son écran et retirer ce composant en attente. Tester les refus et les retours avec Stripe TEST exclusivement.
+3. Le banc qualifié publie toujours le catalogue précédent. Aucune valeur de lancement n’a été inventée ni publiée. Rejouer les captures et les tests de sélection sur Solo, Pro et Business lorsque Studio et Core fourniront ces trois offres validées. Contrôler alors également l’absence d’essai, de modules et de sur-mesure dans le parcours de lancement.
+
+## Historique de la remise initiale du 28 décembre 2026
 
 La PR cible commercial/refonte-2026-12 (Vitrine #10). Account #9 à f59d933 fournit le paquet 1.0.0-rc.6. Empreinte SHA-256 vérifiée sur l’archive livrée et version contrôlée après installation.
 

@@ -25,6 +25,8 @@ function Action({ to, children, secondary }) {
 
 export function Opening() {
   const { hero } = usePage("accueil").sections;
+  const commerce = useCommerce();
+  const empty = commerce.source === "core" && commerce.products.length === 0;
   const h = editorial("accueil", "hero", hero, {
     eyebrow: "Studio web & informatique", title: "Votre site web.\nVos outils.\n*Un seul studio.*",
     text: "ProDigital crée des sites web, développe ses propres logiciels et accompagne les entreprises au quotidien, du choix des outils à l’assistance informatique.",
@@ -42,8 +44,8 @@ export function Opening() {
       {h.mobileText && <p className="mobile-copy">{rich(h.mobileText)}</p>}
       <div className="actions">
         <Action to={h.ctaLink}>{h.ctaLabel} <ArrowRight /></Action>
-        {standard ? <a href="#logiciels" className="btn alt">Découvrir nos logiciels <ArrowDown /></a>
-          : <Action secondary to={h.linkTo}>{h.linkLabel} <ArrowRight /></Action>}
+        {standard && !empty ? <a href="#logiciels" className="btn alt">Découvrir nos logiciels <ArrowDown /></a>
+          : <Action secondary to={standard ? "/logiciels" : h.linkTo}>{standard ? "Découvrir nos logiciels" : h.linkLabel} <ArrowRight /></Action>}
       </div>
     </div>
     <figure>
@@ -59,10 +61,10 @@ export function Opening() {
 export function ServiceShortcuts() {
   const { services } = useCatalog();
   const links = [["creation-web","Création web"],["conseil-it","Conseil IT & Formation"],["support-it","Support & Assistance IT"]]
-    .filter(([id]) => services.some(s => s.id === id));
-  return links.length ? <nav className="service-shortcuts" aria-label="Accès direct aux prestations">
-    <div className="shell">{links.map(([id,label]) => <Link key={id} to={"/expertises/"+id}>{label}<ArrowUpRight aria-hidden="true" /></Link>)}</div>
-  </nav> : null;
+    .map(([id,label]) => [services.some(s => s.id === id) ? "/expertises/"+id : "/contact?service="+encodeURIComponent(label),label]);
+  return <nav className="service-shortcuts" aria-label="Accès direct aux prestations">
+    <div className="shell">{links.map(([path,label]) => <Link key={path} to={path}>{label}<ArrowUpRight aria-hidden="true" /></Link>)}</div>
+  </nav>;
 }
 
 export function commercialText(presentation, product) {
@@ -143,6 +145,7 @@ export function SoftwareShowcase() {
   const cms = usePublishedSlides(catalog, commerce);
   const editorialOnly = commerce.source !== "core";
   const items = editorialOnly ? cms : commerce.products;
+  if (!editorialOnly && !items.length) return null;
   if (!items.length) return <section id="logiciels" className="atlas" aria-label="Logiciels ProDigital">
     <h2 className="shell software-heading">Nos logiciels <em>ProDigital</em></h2>
     <div className="shell catalog-help"><Link to="/contact">Parler de vos besoins logiciels <ArrowRight /></Link></div>

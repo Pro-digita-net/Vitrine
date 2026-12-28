@@ -56,7 +56,7 @@ import { updateMetadata } from "./seo.js";
 import ContactForm from "./ContactForm.jsx";
 import { CommerceCatalog, CommerceDetail, LegacyCommerce, SubscribePage } from "./commerce.jsx";
 import { commercialText, Opening, ServiceShortcuts, SoftwareShowcase, ServiceList, Invitation, editorial } from "./Showcase.jsx";
-import { UserRound } from "lucide-react";
+import { ClientNavigation } from "./ClientNavigation.jsx";
 import "./styles.css";
 import "./hybrid.css";
 import "./interface.css";
@@ -128,14 +128,30 @@ function SmartLink({ to, children, ...props }) {
   if (href.startsWith("/")) return <Link to={href} {...props}>{children}</Link>;
   return <a href={href} {...props}>{children}</a>;
 }
+// Normalize the old Studio labels and aliases, retaining one CMS entry per destination.
+const navigation = [
+  ["/", "Le studio", "/studio"],
+  ["/expertises", "Prestations"],
+  ["/logiciels", "Logiciels", "/solutions"],
+  ["/formations", "Formations"],
+];
+function mainLinks(items) {
+  return navigation.map(([to, label, alias]) => {
+    // Keep the published filter or anchor while migrating old section paths.
+    const matches = path => items.find(link => safeHref(link.to).split(/[?#]/)[0] === path);
+    const entry = matches(to) || (alias && matches(alias));
+    const suffix = entry && to !== "/" ? safeHref(entry.to).match(/[?#].*$/)?.[0] : "";
+    return { to: to + (suffix || ""), label };
+  });
+}
 function Header() {
   const header = useSite().sections.header;
   const toggle = React.useRef(null);
   const [open, setOpen] = useState(false);
-  const { pathname } = useLocation();
+  const { pathname, search, hash } = useLocation();
   useEffect(() => {
     setOpen(false);
-  }, [pathname]);
+  }, [pathname, search, hash]);
   useEffect(() => {
     if (!open) return;
     document.querySelector("#main-nav a")?.focus();
@@ -154,13 +170,10 @@ function Header() {
           className={open ? "nav open" : "nav"}
           aria-label="Navigation principale"
         >
-          {header.visible && <>
-            <NavLink to="/expertises">Prestations</NavLink>
-            <NavLink to="/logiciels">Logiciels</NavLink>
-            <NavLink to="/formations">Formations</NavLink>
-          </>}
+          {header.visible && mainLinks(header.items).map(({to,label}) =>
+            <NavLink key={to} to={to} end={to === "/"}>{label}</NavLink>)}
         </nav>
-        <a className="account-entry" href="/espace-client/"><UserRound size={18} aria-hidden="true" /><span>Espace client</span></a>
+        <ClientNavigation key={pathname} closeNavigation={() => setOpen(false)} />
         <button
           className="menu-button" ref={toggle}
           aria-expanded={open}
