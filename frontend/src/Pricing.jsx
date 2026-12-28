@@ -104,10 +104,7 @@ function Configure({ product, offer, interval, currency, account, onClose, choos
           Ajouter {missing.map(x => modules.find(m => m.code === x.code).name).join(", ")}
         </button>}
         {fresh && data.valid === true && product.subscribable && money(data.total, data.tax, currency) &&
-          <>
-            <PathToAccount account={account} path={data.subscribe_path}>Souscrire</PathToAccount>
-            {data.trial_days > 0 && data.subscribe_path && <PathToAccount account={account} path={data.subscribe_path + "&trial=true"}>Commencer l’essai</PathToAccount>}
-          </>}
+          <PathToAccount account={account} path={data.subscribe_path}>Souscrire</PathToAccount>}
         {recommended && <div className="suggestion"><p>{recommended.message}</p>
           <strong>{recommended.name} · {money(recommended.total, data.tax, currency)}</strong>
           <button className="rate-link" onClick={() => choose({...recommended, tax:data.tax})}>Choisir {recommended.name}</button></div>}
@@ -138,7 +135,7 @@ function comparisonGroups(offers, published, categories, interval, currency) {
   const rows = [["included","Licences comprises"],["max","Plafond de licences"],["supplement","Par licence supplémentaire"]]
     .filter(([key]) => limits.some(item => item[key] != null))
     .map(([code,name]) => ({ code, name, cells:Object.fromEntries(offers.map((offer,i) => [offer.code,{ value:limits[i][code] }])) }));
-  const quotas = categories.flatMap(group => group.rows.filter(row => row.kind === "quota"));
+  const quotas = categories.flatMap(group => group.rows.filter(row => row.kind === "quota" && (row.code !== "users.max" || !rows.length)));
   const features = categories.map(group => ({ ...group, rows:group.rows.filter(row => row.kind !== "quota") }));
   return [{ code:"license-terms", name:"Licences", rows },
     { code:"usage-limits", name:"Quotas et limites", rows:quotas }, ...features].filter(group => group.rows.length);
@@ -177,9 +174,9 @@ function Matrix({ offers, groups }) {
 
 function fallbackGroups(product, plans) {
   const names = new Map(product.features.map(f => [f.code, f.label || f.name]));
-  const codes = new Set(plans.flatMap(o => [...o.features_included,...o.features_excluded]));
+  const codes = new Set(plans.flatMap(o => o.features_included).filter(code => names.has(code)));
   return [{ code:"published", name:"Fonctionnalités publiées", rows:[...codes].map(code => ({
-    code, name:names.get(code) || code,
+    code, kind:"feature", name:names.get(code),
     cells:Object.fromEntries(plans.map(o => [o.code, {state:o.features_included.includes(code) ? "included" : o.features_excluded.includes(code) ? "excluded" : ""}])),
   })) }].filter(g => g.rows.length);
 }
@@ -238,19 +235,18 @@ export function ProductPricing({ product, account }) {
             {count != null && <span>{count} licence{count>1 ? "s" : ""} incluse{count>1 ? "s" : ""}</span>}
             {max != null && count != null && max > count && <span>Jusqu’à {max} licences</span>}
             {supplement && <span>Licence supplémentaire · {supplement}</span>}
-            {trial > 0 && <span>Essai de {trial} jour{trial>1 ? "s" : ""}</span>}
           </div>
           <div>{from && !selected && price && price.starting !== null && <span>À partir de</span>}
             <strong>{amount ? amount + " / " + periodName[interval] : price ? formatPrice(price) : "Tarif non publié pour cette période"}</strong>
+            {trial > 0 && <span>Essai de {trial} jour{trial>1 ? "s" : ""}</span>}
             {value && comparison.tax?.mention && <span>{comparison.tax.mention}</span>}
             {!selected && value?.months_free > 0 && <mark>{value.months_free} mois offert{value.months_free > 1 ? "s" : ""}</mark>}
             {interval === "year" && !selected && Number.isFinite(value?.per_month_cents) && <span>Soit {formatMoney(value.per_month_cents,currency)} par mois</span>}
             {offer.prices.filter(p => !periodName[p.interval] && p.currency === currency).map((p,i) => <span key={i}>{formatPrice(p)}</span>)}
           </div>
           <div>{selected && <span>Votre choix · {quantity} licence{quantity>1?"s":""}</span>}
-            {purchasable && (!custom || selected) && <a className="rate-action" aria-label={"Souscrire à "+offer.name} href={subscribeHref({account, application:product.application,plan:offer.code,interval,currency,quantity})}>Souscrire <ArrowRight size={18}/></a>}
-            {purchasable && !custom && trial > 0 && <a className="rate-link" href={subscribeHref({account, application:product.application,plan:offer.code,interval,currency,quantity,trial:true})}>Essayer {offer.name}</a>}
-            {purchasable && (custom || from || max > count || supplement) && <button className={custom ? "rate-action" : "rate-link"} onClick={() => selectPlan(offer.code)}>{custom ? "Configurer" : "Ajuster les licences"}</button>}
+            {purchasable && configured !== offer && (!custom || selected) && <a className="rate-action" aria-label={"Souscrire à "+offer.name} href={subscribeHref({account, application:product.application,plan:offer.code,interval,currency,quantity})}>Souscrire <ArrowRight size={18}/></a>}
+            {purchasable && configured !== offer && (custom || from || max > count || supplement) && <button className={custom ? "rate-action" : "rate-link"} onClick={() => selectPlan(offer.code)}>{custom ? "Configurer" : "Ajuster les licences"}</button>}
             {price && price.starting === null && <Link className="rate-link" to={"/contact?solution="+encodeURIComponent(product.name)}>Demander un devis</Link>}
           </div>
         </article>;

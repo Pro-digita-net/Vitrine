@@ -6,7 +6,6 @@ import {
   Routes,
   Route,
   Link,
-  NavLink,
   useLocation,
   useParams,
   useSearchParams,
@@ -56,10 +55,12 @@ import { updateMetadata } from "./seo.js";
 import ContactForm from "./ContactForm.jsx";
 import { CommerceCatalog, CommerceDetail, LegacyCommerce, SubscribePage } from "./commerce.jsx";
 import { commercialText, Opening, ServiceShortcuts, SoftwareShowcase, ServiceList, Invitation, editorial } from "./Showcase.jsx";
-import { ClientNavigation } from "./ClientNavigation.jsx";
+import { ServiceJourney } from "./ServiceJourney.jsx";
+import { Header, Footer } from "./SiteChrome.jsx";
 import "./styles.css";
 import "./hybrid.css";
 import "./interface.css";
+import "./chrome.css";
 
 const icons = {
   monitor: Monitor,
@@ -109,127 +110,6 @@ function Eyebrow({ number, children }) {
       <i />
       {children}
     </p>
-  );
-}
-function Brand() {
-  return (
-    <Link to="/" className="brand" aria-label="ProDigital, accueil">
-      <img src="/assets/brand/prodigital-connexion.svg" alt="" />
-      <span>
-        ProDigital<span className="brand-dot">®</span>
-      </span>
-    </Link>
-  );
-}
-
-/** Lien d'un contenu éditable : interne (React Router) ou externe. */
-function SmartLink({ to, children, ...props }) {
-  const href = safeHref(to) || "/";
-  if (href.startsWith("/")) return <Link to={href} {...props}>{children}</Link>;
-  return <a href={href} {...props}>{children}</a>;
-}
-// Normalize the old Studio labels and aliases, retaining one CMS entry per destination.
-const navigation = [
-  ["/", "Le studio", "/studio"],
-  ["/expertises", "Prestations"],
-  ["/logiciels", "Logiciels", "/solutions"],
-  ["/formations", "Formations"],
-];
-function mainLinks(items) {
-  return navigation.map(([to, label, alias]) => {
-    // Keep the published filter or anchor while migrating old section paths.
-    const matches = path => items.find(link => safeHref(link.to).split(/[?#]/)[0] === path);
-    const entry = matches(to) || (alias && matches(alias));
-    const suffix = entry && to !== "/" ? safeHref(entry.to).match(/[?#].*$/)?.[0] : "";
-    return { to: to + (suffix || ""), label };
-  });
-}
-function Header() {
-  const header = useSite().sections.header;
-  const toggle = React.useRef(null);
-  const [open, setOpen] = useState(false);
-  const { pathname, search, hash } = useLocation();
-  useEffect(() => {
-    setOpen(false);
-  }, [pathname, search, hash]);
-  useEffect(() => {
-    if (!open) return;
-    document.querySelector("#main-nav a")?.focus();
-    const onKey = (e) => {
-      if (e.key === "Escape") { setOpen(false); toggle.current?.focus(); }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open]);
-  return (
-    <header className="header">
-      <div className="header-inner">
-        <Brand />
-        <nav
-          id="main-nav"
-          className={open ? "nav open" : "nav"}
-          aria-label="Navigation principale"
-        >
-          {header.visible && mainLinks(header.items).map(({to,label}) =>
-            <NavLink key={to} to={to} end={to === "/"}>{label}</NavLink>)}
-        </nav>
-        <ClientNavigation key={pathname} closeNavigation={() => setOpen(false)} />
-        <button
-          className="menu-button" ref={toggle}
-          aria-expanded={open}
-          aria-controls="main-nav"
-          aria-label={open ? "Fermer le menu" : "Ouvrir le menu"}
-          onClick={() => setOpen(!open)}
-        >
-          {open ? <X /> : <Menu />}
-        </button>
-      </div>
-    </header>
-  );
-}
-function Footer() {
-  const { company, footer, social } = useSite().sections;
-  const socialLinks = social.visible ? social.links.filter((l) => l.label && safeHref(l.url)) : [];
-  const hasCoordinates = company.phone || company.address;
-  return (
-    <div className="pd"><footer className="footer" itemScope itemType="https://schema.org/Organization">
-      <meta itemProp="name" content={company.name} />
-      <meta itemProp="url" content="https://pro-digital.net" />
-      <meta itemProp="email" content={company.email} />
-      <div className="shell">
-        <div className="footer-grid">
-          <div className="signature"><Brand /><p>{rich(footer.tagline, company.email)}</p></div>
-          <div><h2>Le studio</h2>{footer.links.filter(l => !["/solutions", "/logiciels", "/tarifs", "/comparer", "/essai", "/demonstration"].includes(l.to)).map((l,i) =>
-            <SmartLink key={i} to={l.to}>{l.label}</SmartLink>)}</div>
-          <div><h2>Logiciels</h2>{footer.links.filter(l => ["/solutions", "/logiciels"].includes(l.to)).map((l,i) =>
-            <SmartLink key={i} to={l.to}>{l.label}</SmartLink>)}
-            {!footer.links.some(l => l.to === "/logiciels") && <Link to="/logiciels">Offres et démonstrations</Link>}
-          </div>
-          <button className="up" aria-label="Retour en haut de page" onClick={() => { document.getElementById("main").focus({preventScroll:true}); window.scrollTo(0,0); }}><ArrowDown style={{ transform:"rotate(180deg)" }} /></button>
-        </div>
-        <a href={"mailto:" + company.email}>{company.email} <Arrow /></a>
-      </div>
-      {(hasCoordinates || socialLinks.length > 0) && (
-        <div className="container footer-extra">
-          {hasCoordinates && (
-            <address>
-              {company.phone && <a href={`tel:${company.phone.replace(/[^+\d]/g, "")}`} itemProp="telephone">{company.phone}</a>}
-              {company.address && <span itemProp="address">{rich(company.address)}</span>}
-            </address>
-          )}
-          {socialLinks.length > 0 && (
-            <nav aria-label="Réseaux sociaux">
-              {socialLinks.map((l, i) => <a key={`${l.url}-${i}`} href={safeHref(l.url)} target="_blank" rel="noopener noreferrer" itemProp="sameAs">{l.label} <ArrowUpRight size={14} aria-hidden="true" /></a>)}
-            </nav>
-          )}
-        </div>
-      )}
-      <div className="shell footnote">
-        <span>© {new Date().getFullYear()} {company.name}</span>
-        <span>{footer.bottomText}</span>
-        <Link to="/confidentialite">{footer.privacyLabel}</Link>
-      </div>
-    </footer></div>
   );
 }
 /** Bandeau de contact : contenu de la page s'il est fourni, sinon bandeau commun des paramètres du site. */
@@ -522,7 +402,7 @@ function Method({ number = "05", content }) {
         <div
           ref={timeline} className="method-grid"
           onPointerLeave={() => setHoveredStep(null)}
-          style={{ "--method-hover": hoveredStep === null ? undefined : hoveredStep / last }}
+          style={hoveredStep === null ? undefined : { "--method-hover": hoveredStep / last }}
         >
           <div className="method-path" aria-hidden="true"><span className="method-path-fill" /></div>
           {steps.map(({ title, description }, i) => (
@@ -530,7 +410,7 @@ function Method({ number = "05", content }) {
               key={`${title}-${i}`}
               className={`method-step${hoveredStep === i ? " is-active" : ""}`}
               onPointerEnter={(event) => { if (event.pointerType !== "touch") setHoveredStep(i); }}
-              style={{ "--hover-reached": hoveredStep === null ? undefined : Number(i <= hoveredStep) }}
+              style={hoveredStep === null ? undefined : { "--hover-reached": Number(i <= hoveredStep) }}
             >
               <span className="method-node" aria-hidden="true" />
               <div className="method-step-copy">
@@ -1143,10 +1023,9 @@ const isExpertiseLabel = text => text?.trim().toUpperCase() === "NOTRE EXPERTISE
 function ExpertiseIndex() {
   const { intro, domains, panels, situations, method, contact } = usePage("expertises").sections;
   const { services } = useCatalog();
-  const timeline = useTimeline(situations.items);
   return (
     <>
-      <Breadcrumb items={[{ label: crumb("expertises") }]} />
+      <Breadcrumb items={[{ label: "Prestations" }]} />
       {(intro.visible || domains.visible) && <div className="pd"><ServiceList index domains={domains} heading={intro.visible ? editorial("expertises","intro",intro,{
         eyebrow:"Nos prestations", title:"De quoi avez-vous *besoin ?*", text:"",
       }) : domains} /></div>}
@@ -1176,22 +1055,9 @@ function ExpertiseIndex() {
           </article>
         ))}
       </section>}
-      {situations.visible && <section className="section container expertise-situations">
-        <div className="section-heading">
-          <Eyebrow number="02">{situations.eyebrow}</Eyebrow>
-          <h2>{rich(situations.title)}</h2>
-        </div>
-        <div ref={timeline} className="situations-grid">
-          {situations.items.map((situation, i) => (
-            <div className="situation-item" key={`${situation.title}-${i}`}>
-              <span className="step-index">{String(i + 1).padStart(2, "0")}</span>
-              <h3>{situation.title}</h3>
-              <p>{situation.description}</p>
-            </div>
-          ))}
-        </div>
-      </section>}
-      <Method number="03" content={method} />
+      {situations.visible && situations.items.some(item => item.title)
+        ? <ServiceJourney situations={situations} method={method} />
+        : <Method number="03" content={method} />}
       <FaqSection target="page:expertises" />
       <ContactBand content={contact} />
     </>
@@ -1212,7 +1078,7 @@ function ServiceDetail() {
     <>
       <Breadcrumb
         items={[
-          { label: crumb("expertisesParent"), to: "/expertises" },
+          { label: "Prestations", to: "/expertises" },
           { label: service.name },
         ]}
       />

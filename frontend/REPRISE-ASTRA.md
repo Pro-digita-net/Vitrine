@@ -2,7 +2,31 @@
 
 Branche `astra/vitrine-refonte` basée sur `commercial/refonte-2026-12` à 53bb14d (PR #10). Conserver cette base pour la recette. Les changements portent sur frontend et les fonctions de transformation du catalogue dans shared. Aucun changement dans backend.
 
-## Dernière passe frontend après 591626e
+## Remise à Tech · 28 décembre 2026 · PR #11 après 5b44777
+
+Cette section remplace les consignes de recette antérieures. Le banc isolé de clôture est accessible sur [la Vitrine locale](http://127.0.0.1:5387/), [les prestations](http://127.0.0.1:5387/expertises), [Atlas](http://127.0.0.1:5387/logiciels/atlas#tarifs) et [la connexion](http://127.0.0.1:5387/espace-client/connexion). Garder exactement cet hôte pour le retour OIDC. Le serveur local sert le dist frontend dans la copie de recette. Le banc dépend des processus locaux de Claude, de Docker et du catalogue de test. Pour le reconstruire, voir audit/corrections/cloture/recette/LISEZMOI.md en utilisant le frontend de cette PR déjà raccordé à RC7.
+
+### Intégration
+
+- Périmètre frontend uniquement. Account 1.0.0-rc.7, source 20af7b7, SHA256 d09a32c0037b94fa1d3a94ef802f2b7764ff67d332720ca2b6a4c584084d1c6d. Archive inchangée. Configuration officielle avant le script client, session publique chargée au montage, destinations fournies par Account. Aucun jeton traité par Vitrine. Autorisation de connexion à l’origine d’identité dans la CSP nginx.
+- Accueil et Account partagent SiteChrome, les paramètres CMS et les styles de navigation. La barre desktop à 1385 px est inchangée. Les trois parcours de prestations conservent les textes personnalisés de Studio. Les descriptions contextualisées remplacent uniquement les étapes par défaut.
+- Le filtre de lancement dans useCommerce limite la vente publique Atlas aux identifiants solo, pro et business disponibles dans Core. À revoir lors de l’ouverture de nouvelles formules. Les anciennes souscriptions restent dans Account. Les prix, plafonds, essais éventuels et devis restent fournis par Core.
+- La navigation des abonnements mène aux factures et à Mon équipe selon les liens autorisés. La gestion des titulaires, invitations, réattributions et résiliations demeure dans les écrans Account. Les recharges conservent leur devis et leur consentement explicite.
+
+### Vérifications locales
+
+Dans frontend, exécuter `npm ci`, `npm run build`, `npm run build:ssr` et `npm run test:seo`. Build navigateur, SSR et contrôles sur 22 pages réussis. En local installation npm hors ligne à partir du paquet vérifié. Contrôles Playwright et axe dans audit/signature-*. Galerie hors dépôt dans audit/signature-preuves/index.html. Données de test uniquement.
+
+- Accueil, fiche Atlas, sélection, connexion, prestations, formations et logiciels à 320, 390, 820, 1385 et 1440 px. Liens de navigation, footer, mouvements réduits et débordements. Comparaison binaire de la navbar à 1385 px avec 5b44777.
+- Frise et devis Pro annuel jusqu’à la sélection lisible sur trois formats. Session réelle Keycloak du banc, compte interne avec deuxième facteur et entreprise fictive Pro. Accueil connecté, consommations, abonnements, équipe et entreprises à 390, 820 et 1440 px. Test du filtre Atlas, devis de deux recharges avec confirmation désactivée, navigation au clavier et déconnexion.
+
+### Réserves de qualification
+
+- RC7 fournit les emplacements globaux header/footer. AccountGuide complète les en-têtes existants via des portails. Son filtre dépend des intitulés des relevés RC7. Il filtre les relevés, pas les formulaires de recharge. Demande transmise dans COORDINATION-ASTRA.md pour un filtre natif commun par identifiant de logiciel et des emplacements stables. Un seul logiciel disponible pour ce test.
+- La création d’entreprise hors souscription reste autorisée par certains profils RC7. Le guide exploite le retour de souscription, seul Claude peut imposer la règle côté Core. Pas de liste de titulaires filtrée par abonnement dans le contrat de session.
+- Reste à qualifier avec Tech sur une offre éligible et des profils restreints : invitations réelles, transfert, résiliation, création et retour après inscription, essai configuré, paiement et remboursement. Aucune opération de ce type exécutée par cette passe. Vérifier également nginx HTTPS et le thème externe Keycloak dans leur environnement. Aucun changement de Keycloak, MFA, backend, production ou branche cible.
+
+## Historique · passe après 591626e
 
 Cette passe reste dans frontend. La version qualifiée 591626e et son banc 5287 restent disponibles. La nouvelle Vitrine est testable à http://127.0.0.1:5398/ sur le poste de recette. Le lanceur local audit/cloture-vite.mjs passe les appels publics au port 5286 et renvoie la navigation Account vers l’origine 5287 enregistrée auprès du Keycloak de test. Cette redirection ne fait pas partie du code livré.
 

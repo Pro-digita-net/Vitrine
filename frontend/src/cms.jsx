@@ -139,7 +139,17 @@ export function useSite() {
 
 /** Catalogue commercial public (Core), sans repli inventé. */
 export function useCommerce() {
-  return useCatalog().commerce ?? EMPTY_COMMERCE;
+  const commerce = useCatalog().commerce ?? EMPTY_COMMERCE;
+  // Le périmètre de lancement ne concerne que la vente publique d’Atlas.
+  // Les abonnements existants, y compris les anciennes offres, restent gérés par Account.
+  return useMemo(() => ({
+    ...commerce,
+    products: commerce.products.map(product => product.application !== "atlas" ? product : {
+      ...product,
+      offers: product.offers.filter(offer => offer.offer_type !== "custom" &&
+        (offer.kind === "option" || ["solo", "pro", "business"].includes(offer.code))),
+    }),
+  }), [commerce]);
 }
 
 /** Adresse d'un visuel : média du CMS (identifiant) ou fichier du site (chemin). */

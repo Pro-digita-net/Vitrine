@@ -266,7 +266,6 @@ export function SubscribePage() {
   const [params] = useSearchParams();
   const application = params.get("application") || "";
   const plan = params.get("plan") || "";
-  const trial = ["1", "true"].includes(params.get("trial"));
   const product = findProduct(commerce.products, application);
   const offer = findOffer(product, plan);
   const price = offer?.prices.find(p => supported(p) && (!params.get("interval") || p.interval === params.get("interval")) && (!params.get("currency") || p.currency === params.get("currency")));
@@ -276,7 +275,6 @@ export function SubscribePage() {
     plan,
     interval: price?.interval,
     currency: price?.currency,
-    trial,
   });
   const external = href.startsWith("http") || href.startsWith("/espace-client/");
   return (
@@ -290,10 +288,9 @@ export function SubscribePage() {
           <p><strong>Logiciel :</strong> {product?.name || "Non précisé"}</p>
           <p><strong>Offre :</strong> {offer?.name || "Non précisée"}</p>
           {offer && <p><strong>Tarif publié :</strong> {offerPriceLabel(offer)}</p>}
-          {trial && offer?.trial_days ? <p><strong>Essai publié :</strong> {offer.trial_days} jour{offer.trial_days > 1 ? "s" : ""}.</p> : null}
-          {trial && offer && !offer.trial_days ? <p>Aucune durée d’essai n’est publiée pour cette offre.</p> : null}
+          {offer?.trial_days ? <p><strong>Essai publié :</strong> {offer.trial_days} jour{offer.trial_days > 1 ? "s" : ""}.</p> : null}
         </div>
-        {!product?.subscribable || !price || !offer || offer.kind === "option" || (trial && !offer.trial_days) ? <Link className="quiet-link" to="/logiciels">Consulter les offres disponibles</Link> : commerce.account.ready ? (
+        {!product?.subscribable || !price || !offer || offer.kind === "option" ? <Link className="quiet-link" to="/logiciels">Consulter les offres disponibles</Link> : commerce.account.ready ? (
           <>
             <p>{rich(heading.accountReady)}</p>
             {external ? <a className="button" href={href}>{heading.continueLabel} <Arrow /></a> : <Button to={href}>{heading.continueLabel}</Button>}

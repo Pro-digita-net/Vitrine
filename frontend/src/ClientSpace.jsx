@@ -1,9 +1,14 @@
 ﻿import React from "react";
 import { createPortal } from "react-dom";
-import { useLocation } from "react-router-dom";
+import { BrowserRouter, useLocation } from "react-router-dom";
 import { createRoot } from "react-dom/client";
-import { mountClientSpace } from "@prodigital/espace-client";
+import { ClientSpace } from "@prodigital/espace-client";
 import "@prodigital/espace-client/style.css";
+import { Header, Footer } from "./SiteChrome.jsx";
+import { AccountGuide } from "./AccountGuide.jsx";
+import { ContentProvider } from "./cms.jsx";
+import "./hybrid.css";
+import "./chrome.css";
 import "./client-space.css";
 
 // Account owns the redirect and the full checkout query, including repeated options.
@@ -35,20 +40,16 @@ function SelectionLabel() {
     ? createPortal(<span className="pd-choice">{selection.text}</span>,selection.panel) : null;
 }
 
-const header = <header className="pd-client-header">
-  <a href="/"><img src="/assets/brand/prodigital-connexion.svg" width="36" height="35" alt="" /> ProDigital</a>
-  <a href="/">Retour à la vitrine ↗</a>
-</header>;
-const footer = <footer className="pd-client-footer">
-  <a href="/">Retour au site</a><a href="/confidentialite">Confidentialité</a>
-</footer>;
 const root = document.getElementById("espace-client");
 const config = window.__CLIENT_SPACE_CONFIG__;
-if (config) {
-  mountClientSpace(root, { ...config, header: <>{header}<SelectionLabel /></>, footer });
-} else {
-  createRoot(root).render(<>{header}<main className="pd-client-unavailable">
-    <h1>L’espace client est momentanément indisponible.</h1>
-    <a href="/contact">Contacter ProDigital</a>
-  </main>{footer}</>);
-}
+const header = <Header embedded />;
+const footer = <Footer />;
+createRoot(root).render(
+  <ContentProvider>
+    {config ? <ClientSpace {...config} header={<>{header}<SelectionLabel /><AccountGuide /></>} footer={footer} />
+      : <BrowserRouter>{header}<main id="main" tabIndex={-1} className="pd-client-unavailable">
+        <h1>L’espace client est momentanément indisponible.</h1>
+        <a href="/contact">Contacter ProDigital</a>
+      </main>{footer}</BrowserRouter>}
+  </ContentProvider>
+);

@@ -1,11 +1,12 @@
 ﻿import React, { useEffect, useRef, useState } from "react";
 
 // The host supplies only links authorized by Account. No session inference in the public shell.
-export function ClientNavigation({ fullName, destinations = {}, onLogout, closeNavigation }) {
+export function ClientNavigation({ fullName, destinations = {}, onLogout }) {
   const [open, setOpen] = useState(false);
   const container = useRef(null);
   const trigger = useRef(null);
   const links = [
+    ...(!destinations.software && destinations.home ? [["home","Mon espace"]] : []),
     ["software", "Mes logiciels"],
     ["billing", "Abonnements et factures"],
     ["profile", "Mon profil"],
@@ -19,6 +20,7 @@ export function ClientNavigation({ fullName, destinations = {}, onLogout, closeN
     };
     const close = event => {
       if (event.key === "Escape") {
+        event.preventDefault();
         setOpen(false);
         trigger.current?.focus();
       }
@@ -42,7 +44,7 @@ export function ClientNavigation({ fullName, destinations = {}, onLogout, closeN
   }
   return <div ref={container} className="client-navigation">
     <button className="account-entry" ref={trigger} aria-expanded={open} aria-controls="client-links"
-      onClick={() => { closeNavigation?.(); setOpen(!open); }}>
+      onClick={() => { setOpen(!open); }}>
       <span className="client-name">{fullName}</span><span className="client-short">Mon compte</span>{arrow}
     </button>
     <nav id="client-links" aria-label="Mon compte" hidden={!open}>

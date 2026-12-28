@@ -2,6 +2,7 @@ import {readFile,access} from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import {pages,origin} from '../src/seo.js';
 const root=new URL('../dist/',import.meta.url);
+let commonFooter;
 const titles=new Set();
 for(const path of Object.keys(pages)){
  const html=await readFile(new URL(path==='/'?'index.html':path.slice(1)+'.html',root),'utf8');
@@ -13,6 +14,16 @@ for(const path of Object.keys(pages)){
  else assert(!html.includes('noindex'),path+' indexable');
  const navbar=html.match(/<header class="header".*?<\/header>/s)?.[0];
  assert(navbar,path+' navigation absente');
+ const footer=html.match(/<footer class="footer".*?<\/footer>/s)?.[0];
+ assert(footer,path+' pied de page absent');
+ commonFooter ??= footer;
+ assert.equal(footer,commonFooter,path+' pied de page différent');
+ assert(!/<a [^>]*href="[^"]*[?&]trial=true/.test(html),path+' essai direct');
+ if(path==='/expertises'){
+  assert.equal((html.match(/aria-controls="journey-answer"/g)||[]).length,3);
+  assert.equal((html.split('id="journey-answer"')[1].split("</ol>")[0].match(/<li><h3>/g)||[]).length,4);
+  assert(html.includes('<span aria-current="page">Prestations</span>'));
+ }
  assert.equal((navbar.match(/href="\/espace-client\/connexion"/g)||[]).length,1,path+' lien client unique');
  assert.equal((navbar.match(/href="\/"/g)||[]).length,2,path+' logo et studio vers accueil');
  assert(!navbar.includes('href="/studio"'));

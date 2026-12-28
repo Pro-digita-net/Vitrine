@@ -1,33 +1,30 @@
 ﻿@font-face { font-family: Outfit; src: url(/assets/outfit.ttf); font-display: swap; font-weight: 100 900 }
-:root { --site-primary: #224ada; --site-secondary: #10202b; --site-header: 0px }
-.pd-client-header, .pd-client-footer, .pd-client-unavailable {
-  font: 500 16px/1.5 Outfit, sans-serif;
-  background: #f8f7f2;
-  color: #10202b;
-  padding: 1rem 5vw;
+:root {--site-primary:#224ada;--site-secondary:#10202b;--site-header:91px}
+@media(max-width:680px){:root {--site-header:71px}}
+#espace-client {font-family:Outfit,Arial,sans-serif}
+#espace-client :is(.header,.pd,.pd-client-unavailable) {
+ --paper:#f8f7f2;--ink:#10202b;--navy:#091923;--blue:#2857ff;--lime:#dcfa68;--line:#dcded8;
+ --ease-out:cubic-bezier(.22,1,.36,1);--ease-soft:ease-out;
+ color:var(--ink);font-synthesis:weight;text-rendering:optimizeLegibility;-webkit-font-smoothing:antialiased
 }
-.pd-client-header, .pd-client-footer, .pd-client-header a {
-  display:flex;
-  align-items:center;
-  gap:12px;
-  justify-content:space-between;
-  flex-wrap:wrap;
-}
-.pd-client-header { border-bottom:1px solid #dcded8 }
-.pd-client-header a:first-child { font-size:24px;letter-spacing:-.04em }
-.pd-client-footer {background:#091923;color:#f8f7f2}
-.pd-client-header a, .pd-client-footer a { padding-block:8px }
+#espace-client .header {font:400 16px/normal Outfit,Arial,sans-serif}
+#espace-client .header a {text-decoration:none}
+#espace-client .header a:hover {color:#1d46db}
+#espace-client .header svg {display:inline}
+#espace-client .pd footer p {line-height:1.65}
+#espace-client .pd footer .brand-dot {vertical-align:top}
+#espace-client .pd .footer-grid > div {min-width:0;overflow-wrap:anywhere}
+#espace-client .footer-extra {width:90%;margin:auto}
+.pd-client-unavailable {background:#f8f7f2;padding:1rem 5vw}
 .pd-client-unavailable { min-height:70vh; padding-block:12vh }
 .pd-client-unavailable h1 { font-size:clamp(2rem,5vw,4rem);max-width:23ch;line-height:1.1;margin-bottom:32px }
 .pd-client-unavailable a {display:inline-flex;background:#dcfa68;border-radius:30px;padding:14px 22px}
 
 @font-face {font-family:Editorial;src:url(/assets/serif-italic.otf);font-style:italic;font-display:swap}
-.pd-client-header,.pd-client-footer {justify-content:space-between;padding-inline:5vw;min-height:76px}
-.pd-client-header a:last-child {color:#2148d5}
 #espace-client .min-h-dvh:has(>aside.bg-action) {
   font:400 18px/1.5 Outfit,sans-serif;min-height:calc(100dvh - 152px);background:#f8f7f2;color:#10202b
 }
-#espace-client aside.bg-action {padding:clamp(36px,5vw,100px);background:#224ada;color:white;gap:46px}
+#espace-client aside.bg-action {padding:clamp(36px,5vw,100px);background:radial-gradient(ellipse at 90% 95%,#244563,transparent 72%),#0b1d30;color:white;gap:46px}
 #espace-client aside.bg-action p {color:white;font-size:18px;line-height:1.55}
 #espace-client aside.bg-action > p:first-child {display:flex;align-items:center;gap:14px;font-size:16px}
 #espace-client aside.bg-action > p:first-child:before {content:"";height:2px;width:42px;background:#dcfa68}
@@ -42,12 +39,13 @@
 #espace-client aside.bg-action + main section {border-radius:16px;border:1px solid #cdd4cd;background:white;padding:22px;margin:26px 0}
 #espace-client aside.bg-action + main h2 {font-size:18px;font-weight:550}
 #espace-client aside.bg-action + main button.w-full {
-  background:#dcfa68;color:#091923;border-radius:32px;min-height:54px;height:auto;padding:14px 20px;white-space:normal;font:500 17px/1.3 Outfit,sans-serif
+  background:#122c46;color:white;border-radius:32px;min-height:54px;height:auto;padding:14px 20px;white-space:normal;font:500 17px/1.3 Outfit,sans-serif
 }
-#espace-client aside.bg-action + main section ~ button.w-full {background:#091923;color:white}
+#espace-client aside.bg-action + main section ~ button.w-full {background:transparent;color:#122c46;border:1px solid #617385}
 #espace-client aside.bg-action + main :is(a,button).underline {display:inline-flex;align-items:center;min-height:44px;color:#2148d5;text-underline-offset:4px;font-weight:500}
 #espace-client aside.bg-action + main :focus-visible {outline:3px solid #224ada;outline-offset:4px}
-#espace-client #contenu section > .break-words {display:none}
+/* Page de connexion seulement : ailleurs, cette classe porte de vraies informations (nom et prix d'un abonnement). */
+#espace-client aside.bg-action + main section > .break-words {display:none}
 #espace-client .pd-choice {display:block;margin:10px 0 16px;color:#2148d5;font:500 21px/1.35 Outfit,sans-serif}
 @media(min-width:1024px){
  #espace-client .min-h-dvh:has(>aside.bg-action) {display:grid;grid-template-columns:1fr 1fr}
@@ -61,12 +59,39 @@
  #espace-client aside.bg-action + main {flex:1}
 }
 @media(max-width:540px){
- .pd-client-header a:first-child {font-size:19px;gap:6px}
- .pd-client-header img {width:26px}
- .pd-client-header,.pd-client-footer {font-size:14px;gap:6px}
  #espace-client aside.bg-action + main section {padding:16px}
 }
 @media(hover:hover) and (prefers-reduced-motion:no-preference){
  #espace-client aside.bg-action + main button.w-full {transition:background .16s ease-out,color .16s ease-out}
  #espace-client aside.bg-action + main button.w-full:hover {background:#224ada;color:white}
 }
+
+#espace-client .workspace {min-height:calc(100dvh - var(--site-header));font-family:Outfit,Arial,sans-serif}
+#espace-client .workspace h1 {font-size:clamp(2rem,3vw,3rem);line-height:1.08;letter-spacing:-.043em;font-weight:480}
+#espace-client .workspace h2 {letter-spacing:-.018em}
+#espace-client .workspace .rail {padding-top:26px}
+#espace-client dialog.rail {padding-top:64px;height:100dvh}
+#espace-client .rail a.brand,#espace-client:has(.signed-in) .toolbar>details {display:none}
+#espace-client .rail nav a {min-height:44px;border-radius:12px}
+#espace-client .rail nav a.active {background:#153753;color:white}
+#espace-client .rail nav a.active svg {color:#dcfa68}
+#espace-client .workspace main section {border-radius:18px}
+#espace-client .workspace main :is(button,a.bg-action):not([role=switch]) {border-radius:24px}
+:root:not(.dark) #espace-client .workspace {
+ --sidebar:#fcfbf7;--sidebar-foreground:#132f43;--border:#d9dfdf;
+ --background:#f7f6f1;--foreground:#102234;--muted-foreground:#526373;
+ background:var(--background);color:var(--foreground)
+}
+@media(prefers-reduced-motion:no-preference) and (hover:hover) {
+ #espace-client .rail a {transition:background-color .18s ease-out,color .18s ease-out}
+}
+@media(max-width:680px){
+ #espace-client .workspace main {padding:24px 16px}
+ #espace-client aside.bg-action + main {padding-block:52px}
+}
+
+.pd-filtered {display:none!important}
+.account-guide {font-size:1rem;margin-top:1.35rem;max-width:62ch;padding-left:1rem;border-left:3px solid #96b833}
+.account-guide p {color:var(--muted-foreground);font-size:.96rem;line-height:1.5;margin-top:4px}
+.account-guide a {display:inline-flex;align-items:center;min-height:44px;color:var(--primary);margin-right:20px;text-decoration:underline;text-underline-offset:4px}
+.account-guide select {display:block;border:1px solid var(--border);border-radius:10px;background:var(--card);max-width:100%;margin:8px 0;padding:10px;min-height:44px}
