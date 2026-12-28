@@ -1,0 +1,20 @@
+pd-wait dialog[open] {
+  position:fixed;inset:0;margin:0;width:100%;height:100%;max-width:none;max-height:none;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;
+  padding:24px;box-sizing:border-box;border:0;background:#f8f7f2;color:#122c46;
+  text-align:center;font:450 18px/1.45 Outfit,Arial,sans-serif;
+}
+pd-wait dialog::backdrop {background:#f8f7f2}
+pd-wait p {margin:0;text-wrap:balance}
+pd-wait svg {width:76px;height:76px;overflow:visible}
+pd-wait a {color:#2148d5;text-decoration:underline;text-underline-offset:4px}
+pd-wait button {background:#122c46;color:white;padding:13px 28px;border:0;border-radius:32px;cursor:pointer;font:inherit}
+@media (prefers-reduced-motion:no-preference) {
+  pd-wait use {animation:pd-interlock 1.65s cubic-bezier(.45,0,.2,1) infinite}
+  pd-wait use:last-child {--dx:24px;--dy:14px}
+}
+@keyframes pd-interlock {
+  0%,72%,100% {transform:translate(0,0)}
+  32% {transform:translate(var(--dx,-24px),var(--dy,-14px))}
+  52% {transform:translate(var(--dx,-24px),0)}
+}

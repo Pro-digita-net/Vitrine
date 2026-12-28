@@ -5,6 +5,7 @@ import { createRoot } from "react-dom/client";
 import { ClientSpace } from "@prodigital/espace-client";
 import "@prodigital/espace-client/style.css";
 import { Header, Footer } from "./SiteChrome.jsx";
+import { AccountTransitions } from "./AccountTransitions.jsx";
 import { AccountGuide } from "./AccountGuide.jsx";
 import { ContentProvider } from "./cms.jsx";
 import "./hybrid.css";
@@ -29,10 +30,11 @@ function SelectionLabel() {
       .then(({data}) => {
         const app = data.find(row => row.application === params.get("application"));
         const plan = app?.offers.find(row => row.code === params.get("plan"));
-        const text = app?.name && plan?.name ? [app.name, plan.name, period].join(" · ") : "Sélection à vérifier après connexion";
+        if (!app?.name || !plan?.name) return;
+        const text = [app.name, plan.name, period].join(" · ");
         if (!controller.signal.aborted) setSelection({panel,text,from});
       }).catch(() => {
-        if (!controller.signal.aborted) setSelection({panel, text:"Sélection à vérifier après connexion", from});
+        // Keep the original application, plan and interval from Account.
       });
     return () => controller.abort();
   }, [pathname, from]);
@@ -43,10 +45,14 @@ function SelectionLabel() {
 const root = document.getElementById("espace-client");
 const config = window.__CLIENT_SPACE_CONFIG__;
 const header = <Header embedded />;
-const footer = <Footer />;
+function ClientFooter() {
+  const { pathname } = useLocation();
+  return /^\/(connexion|inscription|mot-de-passe-oublie)\/?$/i.test(pathname) ? null : <Footer />;
+}
+const footer = <ClientFooter />;
 createRoot(root).render(
   <ContentProvider>
-    {config ? <ClientSpace {...config} header={<>{header}<SelectionLabel /><AccountGuide /></>} footer={footer} />
+    {config ? <ClientSpace {...config} header={<>{header}<AccountTransitions /><SelectionLabel /><AccountGuide /></>} footer={footer} />
       : <BrowserRouter>{header}<main id="main" tabIndex={-1} className="pd-client-unavailable">
         <h1>L’espace client est momentanément indisponible.</h1>
         <a href="/contact">Contacter ProDigital</a>

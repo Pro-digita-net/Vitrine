@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { useLocation } from "react-router-dom";
 import { useClientSession } from "./clientSession.js";
 
-// RC7 exposes header/footer slots only. Enhance the visible page header, never
+// RC8 exposes header/footer slots only. Enhance the visible page header, never
 // the forms or their state. Missing markup leaves the original screen intact.
 function Guide({ page, cards }) {
   const { state } = useClientSession();

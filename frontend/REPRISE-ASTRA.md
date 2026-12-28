@@ -2,6 +2,16 @@
 
 Branche `astra/vitrine-refonte` basée sur `commercial/refonte-2026-12` à 53bb14d (PR #10). Conserver cette base pour la recette. Les changements portent sur frontend et les fonctions de transformation du catalogue dans shared. Aucun changement dans backend.
 
+## Finition des accès · PR #11 · 28 décembre 2026
+
+Cette passe remplace les indications RC7 ci-dessous. Le paquet Account RC8 vient du banc de Claude, source `71a77c6`. SHA-256 du contenu vérifié selon le script Account `6d2dfa23add9ada4589b14d6f1a983c645f852e9cc428c5ed7e152b02e357772`. SHA-256 de l’archive `de1fb92e8dcd33d0036b8939b26ba71da01deB67b706ad2cb8ea51cafe8925d3`.
+
+La Vitrine conserve les actions et destinations Account. Le pied de page est omis uniquement pour les trois routes publiques d’accès. Si le catalogue échoue, les références de la sélection fournies par Account restent visibles. Le composant `pd-wait` intervient après 450 ms et propose une aide à 15 s. Le rechargement manuel est réservé aux trois routes d’accès. Le délai visuel ne modifie aucun délai réseau.
+
+Après `npm run build`, lancer `python scripts/test-auth.py` dans frontend avec Python Playwright et Chromium installés. Un argument facultatif indique le répertoire des captures. Les services de ce test sont simulés. Il vérifie notamment les sélecteurs et les libellés de RC8 utilisés par AccountTransitions. Les revalider à chaque mise à jour du paquet.
+
+Les écrans Keycloak locaux ont été ouverts séparément à 320, 390, 820 et 1440 px, sans soumettre les formulaires. Le thème reste géré par Core. Le catalogue local étant indisponible, la reprise de souscription après authentification complète reste à vérifier avec Core.
+
 ## Remise à Tech · 28 décembre 2026 · PR #11 après 5b44777
 
 Cette section remplace les consignes de recette antérieures. Le banc isolé de clôture est accessible sur [la Vitrine locale](http://127.0.0.1:5387/), [les prestations](http://127.0.0.1:5387/expertises), [Atlas](http://127.0.0.1:5387/logiciels/atlas#tarifs) et [la connexion](http://127.0.0.1:5387/espace-client/connexion). Garder exactement cet hôte pour le retour OIDC. Le serveur local sert le dist frontend dans la copie de recette. Le banc dépend des processus locaux de Claude, de Docker et du catalogue de test. Pour le reconstruire, voir audit/corrections/cloture/recette/LISEZMOI.md en utilisant le frontend de cette PR déjà raccordé à RC7.
