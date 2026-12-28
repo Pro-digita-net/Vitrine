@@ -1,4 +1,4 @@
-﻿import React, { useRef, useState } from "react";
+﻿import React, { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowDown, ArrowRight, ArrowUpRight, ChevronLeft, ChevronRight, X } from "lucide-react";
 import { definitionFor, readContent, safeHref, SITE_SLUG } from "../../shared/siteContent.js";
@@ -24,9 +24,7 @@ function Action({ to, children, secondary }) {
 }
 
 export function Opening() {
-  const { hero, solutions } = usePage("accueil").sections;
-  const commerce = useCommerce();
-  const local = solutions.visible && commerce.source === "core" && commerce.products.length > 0;
+  const { hero } = usePage("accueil").sections;
   const h = editorial("accueil", "hero", hero, {
     eyebrow: "Studio web & informatique", title: "Votre site web.\nVos outils.\n*Un seul studio.*",
     text: "ProDigital crée des sites web, développe ses propres logiciels et accompagne les entreprises au quotidien, du choix des outils à l’assistance informatique.",
@@ -44,8 +42,8 @@ export function Opening() {
       {h.mobileText && <p className="mobile-copy">{rich(h.mobileText)}</p>}
       <div className="actions">
         <Action to={h.ctaLink}>{h.ctaLabel} <ArrowRight /></Action>
-        {standard && local ? <a href="#logiciels" className="btn alt">Découvrir nos logiciels <ArrowDown /></a>
-          : <Action secondary to={standard ? "/solutions" : h.linkTo}>{standard ? "Découvrir nos logiciels" : h.linkLabel} <ArrowRight /></Action>}
+        {standard ? <a href="#logiciels" className="btn alt">Découvrir nos logiciels <ArrowDown /></a>
+          : <Action secondary to={h.linkTo}>{h.linkLabel} <ArrowRight /></Action>}
       </div>
     </div>
     <figure>
@@ -73,7 +71,7 @@ export function commercialText(presentation, product) {
   return cms.description || cms.tagline || core.tagline || core.description || product.features?.map(f => f.name).filter(Boolean).slice(0,3).join(" · ") || "";
 }
 
-export function ProductView({ product, presentation, detail = false }) {
+export function ProductView({ product, presentation, detail = false, editorialOnly = false }) {
   const modal = useRef(null);
   const atlas = product.application === "atlas";
   const [slide, setSlide] = useState(0);
@@ -83,18 +81,19 @@ export function ProductView({ product, presentation, detail = false }) {
   const src = media || (demo ? "/assets/atlas-demo.png" : "");
   const caption = presentation?.gallery?.find(item => item.src === media)?.caption;
   const alt = demo ? "Démonstration Atlas CRM, ventes signées, opportunités et agenda du jour" : caption || presentation?.imageAlt || product.name;
-  const offers = product.offers.filter(o => o.kind !== "option");
+  const offers = editorialOnly ? [] : product.offers.filter(o => o.kind !== "option");
   const trial = offers[0]?.trial_days;
   const description = commercialText(presentation,product);
   const title = product.name === "Atlas CRM" ? <>Atlas <em>CRM</em></> : product.name;
-  const path = "/logiciels/" + product.application;
+  const path = editorialOnly ? "/contact?solution=" + encodeURIComponent(product.name) : "/logiciels/" + product.application;
   return <div className={src ? "shell show" : "shell show no-picture"}>
     <div>
       {detail ? <h1>{title}</h1> : <h3>{title}</h3>}
       {description && <p>{description}</p>}
       {offers.length > 0 && <Link className="btn" to={path+"#tarifs"}>Voir les tarifs <ArrowRight /></Link>}
       {trial > 0 && offers.every(o => o.trial_days === trial) && <small>Essai de {trial} jour{trial > 1 ? "s" : ""}</small>}
-      {detail ? <a className="discover" href="#demonstration">Démonstration <ArrowDown /></a> :
+      {editorialOnly ? <Link className="btn" to={path}>Parler de {product.name} <ArrowRight /></Link> :
+        detail ? <a className="discover" href="#demonstration">Démonstration <ArrowDown /></a> :
         <Link className="discover" to={path}>Découvrir {product.name} <ArrowUpRight /></Link>}
     </div>
     {src && <figure>
@@ -113,17 +112,48 @@ export function ProductView({ product, presentation, detail = false }) {
   </div>;
 }
 
+// Both public endpoints can fail together. Retain only public presentation fields for this tab.
+const cacheKey = "pd:published-software:v1";
+function usePublishedSlides(catalog, commerce) {
+  const [previous, setPrevious] = useState([]);
+  const published = catalog.source === "cms" && !catalog.preview.active && !catalog.productsUnavailable
+    ? catalog.products : null;
+  useEffect(() => {
+    if (catalog.preview.active) return;
+    try {
+      if (published && (published.length || commerce.source === "core")) {
+        const items = published.map(({ id, application, name, description, tagline, image, imageAlt }) =>
+          ({ id, application, name, description, tagline, image, imageAlt }));
+        sessionStorage.setItem(cacheKey, JSON.stringify({ at:Date.now(), items }));
+        setPrevious(items);
+      } else if (commerce.source !== "core") {
+        const saved = JSON.parse(sessionStorage.getItem(cacheKey));
+        if (saved && Date.now() - saved.at < 3600000 && Array.isArray(saved.items)) setPrevious(saved.items);
+      }
+    } catch { /* Private browsing can disable session storage. */ }
+  }, [published, commerce.source, catalog.preview.active]);
+  return published?.length ? published : previous;
+}
+
 export function SoftwareShowcase() {
   const commerce = useCommerce();
   const catalog = useCatalog();
   const [code, setCode] = useState("");
   const touch = useRef(null);
-  const items = commerce.source === "core" ? commerce.products : [];
-  if (!items.length) return null;
-  const index = Math.max(0, items.findIndex(p => p.application === code));
+  const cms = usePublishedSlides(catalog, commerce);
+  const editorialOnly = commerce.source !== "core";
+  const items = editorialOnly ? cms : commerce.products;
+  if (!items.length) return <section id="logiciels" className="atlas" aria-label="Logiciels ProDigital">
+    <h2 className="shell software-heading">Nos logiciels <em>ProDigital</em></h2>
+    <div className="shell catalog-help"><Link to="/contact">Parler de vos besoins logiciels <ArrowRight /></Link></div>
+  </section>;
+  const index = Math.max(0, items.findIndex(p => (p.application || p.id) === code));
   const product = items[index];
   const multi = items.length > 1;
-  const change = step => setCode(items[(items.length + index + step) % items.length].application);
+  const change = step => {
+    const next = items[(items.length + index + step) % items.length];
+    setCode(next.application || next.id);
+  };
   return <section id="logiciels" tabIndex={-1} aria-label="Logiciels publiés" aria-roledescription={multi ? "carrousel" : undefined}
     className="atlas" onTouchStart={e => { touch.current = e.touches.length === 1 && !e.target.closest("dialog") ? e.touches[0] : null; }}
     onTouchEnd={e => {
@@ -139,7 +169,7 @@ export function SoftwareShowcase() {
       <span aria-live="polite" aria-atomic="true">{product.name} · {index + 1} / {items.length}</span>
       <button aria-label="Logiciel suivant" onClick={() => change(1)}><ChevronRight /></button>
     </div>}
-    <ProductView key={product.application} product={product} presentation={catalog.products.find(p => p.application === product.application)} />
+    <ProductView key={product.application || product.id} editorialOnly={editorialOnly} product={product} presentation={editorialOnly ? product : catalog.products.find(p => p.application === product.application)} />
   </section>;
 }
 

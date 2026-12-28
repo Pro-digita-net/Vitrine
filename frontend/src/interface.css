@@ -113,3 +113,24 @@
 .rates .matrix-scroll {max-height:70vh;overscroll-behavior-x:contain}
 .rates .matrix thead th {position:sticky;top:0;background:#f8f7f2;z-index:2}
 .rates .matrix thead th:first-child {z-index:3}
+
+.pd .catalog-help {padding-block:26px 52px}
+.pd .catalog-help a {color:var(--lime)}
+@media(prefers-reduced-motion:no-preference) {
+ .timeline-ready {--draw:540ms;--lag:120ms}
+ .timeline-ready .method-path-fill {transform-origin:left;transform:scaleX(0)}
+ .timeline-ready.entered .method-path-fill {transform:scaleX(1);transition:transform var(--draw) ease-out}
+ .timeline-ready .situation-item {position:relative}
+ .timeline-ready .situation-item:before {content:"";position:absolute;inset:-1px 0 auto;height:2px;background:var(--blue);transform-origin:left;transform:scaleX(0)}
+ .timeline-ready .situation-item.entered:before {transform:scaleX(1);transition:transform 300ms ease-out calc(var(--step) * var(--lag))}
+ .timeline-ready :is(.method-step,.situation-item > *) {opacity:0;transform:translateY(10px)}
+ .timeline-ready :is(.method-step.entered,.situation-item.entered > *) {
+   opacity:1;transform:none;transition:opacity 320ms ease-out,transform 360ms var(--ease-out);
+   transition-delay:calc(180ms + var(--lag) * var(--step))
+ }
+ @media(max-width:680px){
+  .timeline-ready {--lag:32ms}
+  .timeline-ready .method-path-fill {transform-origin:top;transform:scaleY(0)}
+  .timeline-ready.entered .method-path-fill {transform:scaleY(1)}
+ }
+}

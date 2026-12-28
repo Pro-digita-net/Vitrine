@@ -129,7 +129,7 @@ function SmartLink({ to, children, ...props }) {
   return <a href={href} {...props}>{children}</a>;
 }
 function Header() {
-  const header = editorial(SITE_SLUG, "header", useSite().sections.header, { ctaLabel: "Contact" });
+  const header = useSite().sections.header;
   const toggle = React.useRef(null);
   const [open, setOpen] = useState(false);
   const { pathname } = useLocation();
@@ -154,13 +154,11 @@ function Header() {
           className={open ? "nav open" : "nav"}
           aria-label="Navigation principale"
         >
-          {header.visible && header.items.filter(item => !/^\/(?:contact|espace-client|tarifs|comparer|demonstration|essai)(?:[/?#]|$)/.test(item.to)).map((item, i) => (safeHref(item.to).startsWith("/") ? (
-            <NavLink key={`${item.to}-${i}`} to={safeHref(item.to)}>
-              {item.label}{item.tag ? <>{" "}<span className="nav-tag">{item.tag}</span></> : null}
-            </NavLink>
-          ) : (
-            <a key={`${item.to}-${i}`} href={safeHref(item.to)}>{item.label}{item.tag ? <>{" "}<span className="nav-tag">{item.tag}</span></> : null}</a>
-          )))}
+          {header.visible && <>
+            <NavLink to="/expertises">Prestations</NavLink>
+            <NavLink to="/logiciels">Logiciels</NavLink>
+            <NavLink to="/formations">Formations</NavLink>
+          </>}
         </nav>
         <a className="account-entry" href="/espace-client/"><UserRound size={18} aria-hidden="true" /><span>Espace client</span></a>
         <button
@@ -467,7 +465,36 @@ function FaqSection({ target }) {
   );
 }
 /** Méthode en étapes ; `content` : { visible, eyebrow, title, steps: [{ title, description }] }. */
+// Only animate on first entry. The default SSR and reduced-motion states are fully visible.
+function useTimeline(items) {
+  const ref = React.useRef(null);
+  useEffect(() => {
+    const grid = ref.current;
+    if (!grid || !window.IntersectionObserver || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const observer = new IntersectionObserver(entries => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        entry.target.classList.add("entered");
+        observer.unobserve(entry.target);
+      }
+    }, { rootMargin: "0px 0px -5% 0px" });
+    grid.classList.add("timeline-ready");
+    observer.observe(grid);
+    grid.querySelectorAll(".situation-item,.method-step").forEach((item, index) => {
+      item.style.setProperty("--step", index);
+      observer.observe(item);
+    });
+    return () => {
+      observer.disconnect();
+      grid.classList.remove("timeline-ready","entered");
+      grid.querySelectorAll(".entered").forEach(el => el.classList.remove("entered"));
+    };
+  }, [items?.map(item => item.title).join("|")]);
+  return ref;
+}
+
 function Method({ number = "05", content }) {
+  const timeline = useTimeline(content.steps);
   const [hoveredStep, setHoveredStep] = useState(null);
   if (!content.visible) return null;
   const steps = content.steps.filter((step) => step.title);
@@ -480,7 +507,7 @@ function Method({ number = "05", content }) {
           <h2>{rich(content.title)}</h2>
         </div>
         <div
-          className="method-grid"
+          ref={timeline} className="method-grid"
           onPointerLeave={() => setHoveredStep(null)}
           style={{ "--method-hover": hoveredStep === null ? undefined : hoveredStep / last }}
         >
@@ -516,8 +543,8 @@ function Home() {
     <>
       <div className="pd">
         <Opening />
-        {expertises.visible && <ServiceShortcuts />}
-        {solutions.visible && <SoftwareShowcase />}
+        <ServiceShortcuts />
+        <SoftwareShowcase />
         {expertises.visible && <ServiceList heading={editorial("accueil","expertises",expertises,{
           eyebrow:"Nos prestations", title:"Créer, conseiller, *dépanner.*", text:"",
         })} />}
@@ -1098,17 +1125,20 @@ function FormationDetail() {
     </>
   );
 }
+const isExpertiseLabel = text => text?.trim().toUpperCase() === "NOTRE EXPERTISE";
+
 function ExpertiseIndex() {
   const { intro, domains, panels, situations, method, contact } = usePage("expertises").sections;
   const { services } = useCatalog();
+  const timeline = useTimeline(situations.items);
   return (
     <>
       <Breadcrumb items={[{ label: crumb("expertises") }]} />
       {(intro.visible || domains.visible) && <div className="pd"><ServiceList index domains={domains} heading={intro.visible ? editorial("expertises","intro",intro,{
         eyebrow:"Nos prestations", title:"De quoi avez-vous *besoin ?*", text:"",
       }) : domains} /></div>}
-      {panels.visible && <section className="section container expertise-panels">
-        {services.map((service, i) => (
+      {panels.visible && services.some(service => !isExpertiseLabel(service.category || panels.eyebrow)) && <section className="section container expertise-panels">
+        {services.map((service, i) => !isExpertiseLabel(service.category || panels.eyebrow) && (
           <article className="expertise-panel" key={service.id}>
             <div className="expertise-panel-copy">
               <Eyebrow number={serviceNumber(service, i)}>{service.category || panels.eyebrow}</Eyebrow>
@@ -1138,7 +1168,7 @@ function ExpertiseIndex() {
           <Eyebrow number="02">{situations.eyebrow}</Eyebrow>
           <h2>{rich(situations.title)}</h2>
         </div>
-        <div className="situations-grid">
+        <div ref={timeline} className="situations-grid">
           {situations.items.map((situation, i) => (
             <div className="situation-item" key={`${situation.title}-${i}`}>
               <span className="step-index">{String(i + 1).padStart(2, "0")}</span>
@@ -1175,7 +1205,7 @@ function ServiceDetail() {
       />
       <section className="container service-hero">
         <div>
-          <Eyebrow number={serviceNumber(service, index)}>{service.category || hero.eyebrow}</Eyebrow>
+          {!isExpertiseLabel(service.category || hero.eyebrow) && <Eyebrow number={serviceNumber(service, index)}>{service.category || hero.eyebrow}</Eyebrow>}
           <h1>{service.name}</h1>
           <h2>
             <em>{service.short}</em>

@@ -2,6 +2,23 @@
 
 Branche `astra/vitrine-refonte` basée sur `commercial/refonte-2026-12` à 53bb14d (PR #10). Conserver cette base pour la recette. Les changements portent sur frontend et les fonctions de transformation du catalogue dans shared. Aucun changement dans backend.
 
+## Remise à Tech du 28 décembre 2026
+
+La PR cible commercial/refonte-2026-12 (Vitrine #10). Account #9 à f59d933 fournit le paquet 1.0.0-rc.6. Empreinte SHA-256 vérifiée sur l’archive livrée et version contrôlée après installation.
+
+```
+89cb49f66773d68ba0578c91cd06d64f7a18fceace6e7abd963013934ba43f58
+```
+
+Le banc isolé de Claude sert le build navigateur sur http://127.0.0.1:5287/ et relaie les appels vers le port 5286. C’est cette origine qui est enregistrée pour le retour de connexion. Pour rejouer le banc, suivre recette/LISEZMOI.md et utiliser le build de cette branche dans site-astra. Ne pas réinitialiser un banc utilisé par une autre personne.
+
+- Navigation centrale fixe dans l’ordre Prestations, Logiciels, Formations. Logo vers la racine. Ancienne URL /studio conservée pour les liens existants.
+- La section logiciels reste présente sur l’accueil, indépendamment de l’ancien réglage de visibilité du bloc solutions. Les prix et la souscription exigent le catalogue Core. Le CMS fournit les présentations en cas de panne. Lors de la recette, une fiche Atlas a dû être publiée dans le CMS isolé après réinitialisation du banc.
+- Limite de l’API actuelle à vérifier par Tech. Le CMS public SaaS et le catalogue passent tous deux par publishedSoftware(). Une panne Core peut donc vider également le CMS public. Dans ce cas, seules les présentations publiques précédemment reçues dans le même onglet sont reprises pendant une heure, sans offre ni lien marchand. Aucun brouillon en cache. Sans historique, le titre et le contact restent accessibles. Pour garantir le catalogue dès la première visite pendant une panne, exposer les fiches publiques indépendamment de Core avec une règle de retrait explicite.
+- Les frises sont déclenchées par IntersectionObserver, avec transformation et opacité en CSS. La réduction des animations laisse toutes les étapes visibles. Les panneaux intitulés NOTRE EXPERTISE sont retirés. Les fiches conservent leur titre et leur contenu.
+- Contrôles sur ce build à 390, 820 et 1440 px, 18 vues Playwright avec axe sans violation détectée ni débordement horizontal. Les trois modes de panne et les deux frises ont été testés. Les 8 contrôles supplémentaires de contraste sur la RC6 en clair et sombre utilisent le scénario de Claude avec réponses simulées pour les écrans privés.
+- Sur le banc réel, 3 licences et les modules Projets et Service client sont transmis du configurateur à la connexion, puis redirection Keycloak vérifiée. Le paiement et la création de compte ne sont pas rejoués dans cette passe. Qualifier les écrans privés et la facturation avec Tech avant toute livraison en production.
+
 ## Finitions après recette manuelle
 
 - Le bouton unique ouvre l’espace client. Les trois raccourcis sous le visuel du bureau reprennent les identifiants des prestations publiées.
@@ -9,7 +26,7 @@ Branche `astra/vitrine-refonte` basée sur `commercial/refonte-2026-12` à 53bb1
 - Les quatre anciennes pages publiques sont retirées du registre partagé et du sitemap de build. Vite et nginx répondent en 308 vers le catalogue qui ouvre la rubrique du logiciel demandé ou du seul logiciel disponible. Avec plusieurs logiciels sans choix explicite, le catalogue laisse choisir. Le sitemap dynamique de production utilisera le registre partagé lors de la reconstruction par Tech.
 - Le formulaire conserve les questions conditionnelles. Le contrat de contact transmet du texte. Les pièces jointes passent par le lien de messagerie à l’étape 3. Un téléversement direct demanderait une évolution de l’API par Claude.
 - La connexion conserve le paquet Account intact. Le composant SelectionLabel lit le choix du routeur et place les noms publics dans le panneau du paquet. Vérifier ce point lors de tout changement de balisage de la RC. Les paramètres de souscription, options comprises, restent gérés par Account.
-- Pour tester localement avec le banc Vitrine sur le port 5286, ouvrir PowerShell depuis frontend et lancer les commandes suivantes.
+- Pour consulter le frontend en développement sans le retour OIDC, avec l’API sur le port 5286, ouvrir PowerShell depuis frontend et lancer les commandes suivantes.
 
 ```powershell
 $env:API_PROXY_TARGET = 'http://127.0.0.1:5286'
@@ -28,7 +45,7 @@ Ouvrir http://127.0.0.1:5397/ dans le navigateur. Si le serveur est déjà actif
 ## Intégration à qualifier avec Tech
 
 1. Vérifier la version de Core (PR #23) et CORE_API_URL sur la Vitrine. Contrôler la destination account.subscribe_base avant et après bascule vers `/espace-client`. Le lien de navigation ouvre directement cet espace. Activer sa configuration avant diffusion.
-2. Le paquet Account 1.0.0-rc.1 est livré dans vendor, avec intégrité npm verrouillée. La dépendance est facultative pour le rendu serveur dont l’image ne copie pas vendor. Elle est requise par le build navigateur. Installer avec `npm ci` sans exclure les dépendances facultatives. Vite copie les guides et crée une entrée HTML distincte, hors sitemap.
+2. Le paquet Account 1.0.0-rc.6 est livré dans vendor, avec intégrité npm verrouillée. La dépendance est facultative pour le rendu serveur dont l’image ne copie pas vendor. Elle est requise par le build navigateur. Installer avec `npm ci` sans exclure les dépendances facultatives. Vite copie les guides et crée une entrée HTML distincte, hors sitemap.
 3. Configurer CLIENT_SPACE_OIDC_CLIENT_ID et vérifier `GET /api/v1/public/espace-client/config.js` (window.__CLIENT_SPACE_CONFIG__, basePath, origines Core et connexion). En absence de configuration, la page propose le contact. Valider le retour OIDC `/espace-client/auth/callback` et les origines de `nginx/client-headers.conf` selon l’environnement (api.pro-digital.net et auth.pro-digital.net actuellement). Tester en conteneur le rechargement des liens profonds, les guides, no-store et noindex.
 4. Recetter avec un compte habilité le profil, les entreprises, les abonnements, la facturation, les licences et les logiciels dans le paquet. Vérifier la reprise après connexion du plan, des options, de la quantité et de l’essai, puis le devis et le paiement en environnement de test. Vérifier séparément l’envoi du formulaire. Aucun paiement, envoi ni changement de compte réalisé ici.
 
