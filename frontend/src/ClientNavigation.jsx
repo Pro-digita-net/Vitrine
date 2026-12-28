@@ -8,6 +8,8 @@ export function ClientNavigation({ fullName, destinations = {}, onLogout }) {
   const links = [
     ...(!destinations.software && destinations.home ? [["home","Mon espace"]] : []),
     ["software", "Mes logiciels"],
+    ["licences", "Licences"],
+    ["consumption", "Consommations"],
     ["billing", "Abonnements et factures"],
     ["profile", "Mon profil"],
     ["settings", "Paramètres"],

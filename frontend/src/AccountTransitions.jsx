@@ -1,7 +1,7 @@
 import React, { useLayoutEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
 
-// RC8 exposes slots but owns all actions, OIDC state and error handling.
+// RC9 exposes slots but owns all actions, OIDC state and error handling.
 export function AccountTransitions() {
   const { pathname } = useLocation();
   const [message, setMessage] = useState(null);

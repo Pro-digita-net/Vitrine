@@ -93,11 +93,9 @@
  #espace-client aside.bg-action + main {padding-block:52px}
 }
 
-.pd-filtered {display:none!important}
 .account-guide {font-size:1rem;margin-top:1.35rem;max-width:62ch;padding-left:1rem;border-left:3px solid #96b833}
 .account-guide p {color:var(--muted-foreground);font-size:.96rem;line-height:1.5;margin-top:4px}
 .account-guide a {display:inline-flex;align-items:center;min-height:44px;color:var(--primary);margin-right:20px;text-decoration:underline;text-underline-offset:4px}
-.account-guide select {display:block;border:1px solid var(--border);border-radius:10px;background:var(--card);max-width:100%;margin:8px 0;padding:10px;min-height:44px}
 
 /* Preserve Account's navigation link and its complete return state. */
 #espace-client aside.bg-action + main p:has(> :is(a,button).underline) {text-align:center;margin-top:12px}

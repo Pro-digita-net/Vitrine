@@ -2,19 +2,37 @@
 
 Branche `astra/vitrine-refonte` basée sur `commercial/refonte-2026-12` à 53bb14d (PR #10). Conserver cette base pour la recette. Les changements portent sur frontend et les fonctions de transformation du catalogue dans shared. Aucun changement dans backend.
 
-## Finition des accès · PR #11 · 28 décembre 2026
+## Account 1.0.0-rc.9 · 28 décembre 2026 · PR #11
 
-Cette passe remplace les indications RC7 ci-dessous. Le paquet Account RC8 vient du banc de Claude, source `71a77c6`. SHA-256 du contenu vérifié selon le script Account `6d2dfa23add9ada4589b14d6f1a983c645f852e9cc428c5ed7e152b02e357772`. SHA-256 de l’archive `de1fb92e8dcd33d0036b8939b26ba71da01deB67b706ad2cb8ea51cafe8925d3`.
+Cette livraison remplace la candidate RC8. Le paquet vient de `audit/corrections/cloture/livraison-astra-rc9/`, source Account `319c0e50ca3208cfb1187a987b5c421c0e7b9bbe`. L’archive RC8 reste inchangée et n’est plus référencée dans les manifestes.
 
-La Vitrine conserve les actions et destinations Account. Le pied de page est omis uniquement pour les trois routes publiques d’accès. Si le catalogue échoue, les références de la sélection fournies par Account restent visibles. Le composant `pd-wait` intervient après 450 ms et propose une aide à 15 s. Le rechargement manuel est réservé aux trois routes d’accès. Le délai visuel ne modifie aucun délai réseau.
+- SHA-256 de l’archive vérifié avant intégration — `9ec12db47b637c56e1a8996b5f6c359831eb6b4563bf80a2337badfa8c8667ac`.
+- SHA-256 du contenu recalculé selon le script Account — `cad24710860804c69f02273a2818e38b9e5c5e0274e2bffbba811e6fa2712a55`.
+- Les destinations Licences et Consommations viennent de la session Account. Le filtre de consommation commun reste géré par RC9. Le guide Abonnements renvoie vers Licences.
+- Le logo, le composant de chargement, ses styles et les délais de 450 ms et 15 s restent inchangés. Le pied de page reste absent uniquement sur les trois routes publiques d’accès.
 
-Après `npm run build`, lancer `python scripts/test-auth.py` dans frontend avec Python Playwright et Chromium installés. Un argument facultatif indique le répertoire des captures. Les services de ce test sont simulés. Il vérifie notamment les sélecteurs et les libellés de RC8 utilisés par AccountTransitions. Les revalider à chaque mise à jour du paquet.
+### Recette intégrée sur le port 5497
 
-Les écrans Keycloak locaux ont été ouverts séparément à 320, 390, 820 et 1440 px, sans soumettre les formulaires. Le thème reste géré par Core. Le catalogue local étant indisponible, la reprise de souscription après authentification complète reste à vérifier avec Core.
+Le banc a servi les fichiers compilés de cette branche. Keycloak, la boîte de recette, Core et Stripe TEST ont traité les parcours avec des identités fictives. Les étapes ci-dessous ne nécessitent aucune donnée de production.
 
-## Remise à Tech · 28 décembre 2026 · PR #11 après 5b44777
+| Parcours | Résultat observé |
+|---|---|
+| Inscription depuis la sélection fournie par Core | Après confirmation de l’e-mail, retour à la même URL avec Atlas Pro mensuel, 5 licences et 15 € TTC. Création de l’entreprise puis activation. |
+| Connexion depuis la fiche Atlas | Retour à l’URL complète de souscription avec un compte existant, sans achat supplémentaire. |
+| Invitation ouverte dans deux onglets avant acceptation | Première acceptation réussie. Dans le second onglet, le code déjà utilisé est refusé (401) puis la session ordinaire est créée (201). Même entreprise, aucune erreur affichée. |
+| Licences | Une réservation puis une seule attribution. Core confirme 2 titulaires et 3 places libres sur 5. |
+| Consommations et recharge | Accord décoché par défaut. Une recharge de 500 e-mails, 3 € TTC, 500 crédits disponibles dans Core. Une seule application sur ce compte. |
+| Stripe TEST | Mode test contrôlé avant chaque saisie. Deux paiements réussis et deux factures payées de 15 € et 3 €. |
 
-Cette section remplace les consignes de recette antérieures. Le banc isolé de clôture est accessible sur [la Vitrine locale](http://127.0.0.1:5387/), [les prestations](http://127.0.0.1:5387/expertises), [Atlas](http://127.0.0.1:5387/logiciels/atlas#tarifs) et [la connexion](http://127.0.0.1:5387/espace-client/connexion). Garder exactement cet hôte pour le retour OIDC. Le serveur local sert le dist frontend dans la copie de recette. Le banc dépend des processus locaux de Claude, de Docker et du catalogue de test. Pour le reconstruire, voir audit/corrections/cloture/recette/LISEZMOI.md en utilisant le frontend de cette PR déjà raccordé à RC7.
+### Contrôles complémentaires
+
+- Dans frontend, `npm ci`, `npm run build`, `npm run build:ssr`, `npm run test:seo` (22 pages) et `python scripts/test-auth.py` (Chromium, 4 largeurs) réussissent. Ce dernier test utilise des réponses simulées pour les délais, les erreurs, le clavier et la réduction des animations.
+- Sur le banc, axe et contrôle de largeur sur les trois écrans d’accès à 320, 390, 820 et 1440 px, puis sur Licences, Consommations et Abonnements à 320, 390, 820 et 1280 px. Aucun débordement horizontal ni violation détectée sur ces 24 rendus.
+- Test distinct avec nginx non privilégié 1.28 hors réseau. Les deux routes répondent en HTTP 200. La requête d’invitation factice ne figure pas dans le journal d’accès et sa réponse impose `no-referrer`. La connexion reste journalisée avec `same-origin`.
+
+## Historique RC7 · Remise à Tech · 28 décembre 2026 · PR #11 après 5b44777
+
+Le banc isolé de clôture est accessible sur [la Vitrine locale](http://127.0.0.1:5387/), [les prestations](http://127.0.0.1:5387/expertises), [Atlas](http://127.0.0.1:5387/logiciels/atlas#tarifs) et [la connexion](http://127.0.0.1:5387/espace-client/connexion). Garder exactement cet hôte pour le retour OIDC. Le serveur local sert le dist frontend dans la copie de recette. Le banc dépend des processus locaux de Claude, de Docker et du catalogue de test. Pour le reconstruire, voir audit/corrections/cloture/recette/LISEZMOI.md en utilisant le frontend de cette PR déjà raccordé à RC7.
 
 ### Intégration
 

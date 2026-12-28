@@ -42,7 +42,8 @@ function mainLinks(items) {
 function ClientEntry({ embedded, client, state }) {
   const { pathname, search } = useLocation();
   const to = key => state.links.find(link => link.key === key)?.href;
-  const destinations = { home: to("home"), software: to("software"), billing: to("subscriptions") ?? to("invoices"), profile: to("profile"), settings: to("settings") };
+  const destinations = { home: to("home"), software: to("software"), licences: to("licences"),
+    consumption: to("consumption"), billing: to("subscriptions") ?? to("invoices"), profile: to("profile"), settings: to("settings") };
   // Core injoignable : le nom connu reste affiché, sans annoncer une déconnexion.
   return <ClientNavigation fullName={state.user ? `${state.user.firstName} ${state.user.lastName}`.trim() : ""}
     destinations={destinations}
