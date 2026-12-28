@@ -2,7 +2,16 @@
 
 Branche `astra/vitrine-refonte` basée sur `commercial/refonte-2026-12` à 53bb14d (PR #10). Conserver cette base pour la recette. Les changements portent sur frontend et les fonctions de transformation du catalogue dans shared. Aucun changement dans backend.
 
-## Account 1.0.0-rc.9 · 28 décembre 2026 · PR #11
+## Account 1.0.0-rc.10 · 28 décembre 2026 · PR #11
+
+Source Account `824425bee8f21e8d9aba54bd802e8d829bb15260`. Archive vérifiée avant copie dans vendor (SHA-256 `769dacf0f50b5114423f0dcc92e106199b156273d03b0bfb425aa191a69034be`). Correctif de livraison appliqué à b75c5c4. La RC9 reste archivée.
+
+- `directLogin` ouvre Keycloak directement. Account conserve la sélection et les messages d’erreur. Aucun changement de style de la barre, des panneaux ou du chargement à reporter dans Keycloak.
+- Le pied de page disparaît aussi sur le retour OIDC et l’invitation. Sur le choix d’entreprise, RC10 affiche parfois le second facteur sans changer d’URL. Le test Playwright vérifie la transition en simulant la réponse multifacteur de Core. À la prochaine mise à jour, vérifier le sélecteur du titre dans l’alerte, ou utiliser un état explicite si Account en expose un.
+- Le menu connecté place la facturation après les logiciels. Le filtre Solo, Pro et Business vaut pour chaque logiciel public. Les options restent disponibles. La liste de prestations possède un titre de niveau 2 accessible lorsque Studio n’en fournit pas.
+- Installation propre, builds navigateur et SSR, SEO (22 pages), quatre tests shared et test-auth.py validés. Chromium à 320, 390, 820 et 1440 px, build local sur 5601 et lectures API sur 5496. Authentification, panne et catalogue vide simulés. Captures dans `C:/ProDigital/audit/corrections/cloture/preuves/astra-rc10`. Refaire la recette connectée sur 5497 après publication du build par Claude.
+
+## Historique Account 1.0.0-rc.9 · 28 décembre 2026 · PR #11
 
 Cette livraison remplace la candidate RC8. Le paquet vient de `audit/corrections/cloture/livraison-astra-rc9/`, source Account `319c0e50ca3208cfb1187a987b5c421c0e7b9bbe`. L’archive RC8 reste inchangée et n’est plus référencée dans les manifestes.
 

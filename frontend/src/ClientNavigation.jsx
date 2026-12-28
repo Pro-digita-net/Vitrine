@@ -8,9 +8,9 @@ export function ClientNavigation({ fullName, destinations = {}, onLogout }) {
   const links = [
     ...(!destinations.software && destinations.home ? [["home","Mon espace"]] : []),
     ["software", "Mes logiciels"],
+    ["billing", "Abonnements et factures"],
     ["licences", "Licences"],
     ["consumption", "Consommations"],
-    ["billing", "Abonnements et factures"],
     ["profile", "Mon profil"],
     ["settings", "Paramètres"],
   ].filter(([key]) => /^\/espace-client\/[a-z0-9/-]+(?:[?#].*)?$/i.test(destinations[key]));

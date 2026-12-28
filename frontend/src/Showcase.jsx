@@ -195,6 +195,7 @@ export function ServiceList({ heading, index = false, domains }) {
     {extra?.title && <h2>{rich(extra.title)}</h2>}
     {extra?.text && <div className="work-lead">{rich(extra.text)}</div>}
     {domains?.visible !== false && <div className="spread">
+      {index && !extra?.title && <h2 className="sr-only">Nos prestations</h2>}
       <div className="visuals" aria-hidden="true" />
       <div className="lines">{services.map((service, i) => {
         const original = originals.find(s => s.id === service.id);
