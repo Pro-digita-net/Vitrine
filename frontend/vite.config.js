@@ -1,6 +1,6 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
-import { cp, readFile } from "node:fs/promises";
+import { cp, copyFile, readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { loadCatalog } from "../shared/cmsCatalog.js";
 import { assembleCommerce, normalizeCatalog } from "../shared/commerceCatalog.js";
@@ -93,6 +93,10 @@ function sameRoutesAsNginx() {
 export default defineConfig(({ isSsrBuild }) => ({
   plugins: [react(), sameRoutesAsNginx(), !isSsrBuild && {
     name: "client-guides",
+    async configResolved() {
+      // Même script classique en développement et en production, avant le bundle React.
+      await copyFile(new URL(import.meta.resolve("@prodigital/loading/element.js")), "public/assets/pd-loading-1.8.0.js");
+    },
     async writeBundle({ dir }) {
       await cp(resolve("node_modules/@prodigital/espace-client/public"), resolve(dir, "espace-client"), { recursive: true });
     },

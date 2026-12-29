@@ -6,11 +6,12 @@
   <meta name="robots" content="noindex, nofollow" />
   <link rel="icon" href="/assets/brand/prodigital-connexion.svg" />
   <title>Espace client — ProDigital</title>
-  <link rel="stylesheet" href="/src/wait.css" />
-  <script async src="/assets/pd-wait.js"></script>
+  <script async src="/assets/pd-loading-1.8.0.js"></script>
 </head>
 <body>
-  <div id="espace-client"><pd-wait></pd-wait><noscript>Activez JavaScript pour ouvrir votre espace client. <a href="/contact">Besoin d’aide ?</a></noscript></div>
+  <pd-loading id="pd-account-loading" active contact="/contact"></pd-loading>
+  <script async src="/assets/pd-start.js"></script>
+  <div id="espace-client"><noscript>Activez JavaScript pour ouvrir votre espace client. <a href="/contact">Besoin d’aide ?</a></noscript></div>
   <script src="/api/v1/public/espace-client/config.js"></script>
   <script type="module" src="/src/ClientSpace.jsx"></script>
 </body>

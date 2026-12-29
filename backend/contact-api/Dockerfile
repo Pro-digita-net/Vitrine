@@ -6,6 +6,7 @@ ARG NODE_VERSION=22
 # --- Rendu serveur du site : même code React que le frontend, bundle autonome (npm run build:ssr) ---
 FROM node:${NODE_VERSION}-alpine AS ssr
 WORKDIR /app/frontend
+COPY frontend/vendor/prodigital-loading-*.tgz ./vendor/
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY frontend/index.html frontend/admin.html frontend/vite.config.js ./

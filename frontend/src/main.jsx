@@ -1484,6 +1484,11 @@ export function Shell() {
   );
 }
 function App() {
+  React.useLayoutEffect(() => {
+    const host = document.getElementById("pd-site-loading");
+    host?.setAttribute("data-mounted", "");
+    host?.removeAttribute("active");
+  }, []);
   return (
     <ContentProvider>
       <BrowserRouter>

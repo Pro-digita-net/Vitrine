@@ -5,7 +5,6 @@ import { createRoot } from "react-dom/client";
 import { ClientSpace } from "@prodigital/espace-client";
 import "@prodigital/espace-client/style.css";
 import { Header, Footer } from "./SiteChrome.jsx";
-import { AccountTransitions } from "./AccountTransitions.jsx";
 import { AccountGuide } from "./AccountGuide.jsx";
 import { ContentProvider } from "./cms.jsx";
 import "./hybrid.css";
@@ -44,6 +43,11 @@ function SelectionLabel() {
 
 const root = document.getElementById("espace-client");
 const config = window.__CLIENT_SPACE_CONFIG__;
+if (!config) {
+  const host = document.getElementById("pd-account-loading");
+  host?.setAttribute("data-mounted", "");
+  host?.removeAttribute("active");
+}
 const header = <Header embedded />;
 function ClientFooter() {
   const { pathname } = useLocation();
@@ -53,7 +57,7 @@ function ClientFooter() {
 const footer = <ClientFooter />;
 createRoot(root).render(
   <ContentProvider>
-    {config ? <ClientSpace {...config} directLogin header={<>{header}<AccountTransitions /><SelectionLabel /><AccountGuide /></>} footer={footer} />
+    {config ? <ClientSpace {...config} directLogin header={<>{header}<SelectionLabel /><AccountGuide /></>} footer={footer} />
       : <BrowserRouter>{header}<main id="main" tabIndex={-1} className="pd-client-unavailable">
         <h1>L’espace client est momentanément indisponible.</h1>
         <a href="/contact">Contacter ProDigital</a>

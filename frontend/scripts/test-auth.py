@@ -6,9 +6,9 @@ import sys
 
 dist = Path(__file__).resolve().parents[1] / "dist"
 out = Path(sys.argv[1]) if len(sys.argv) > 1 else None
-base = "http://127.0.0.1:5387"
-issuer = "http://127.0.0.1:55890/realms/prodigital"
-config = dict(coreUrl="http://127.0.0.1:19494", oidcIssuer=issuer,
+base = "http://127.0.0.1:46107"
+issuer = "http://127.0.0.1:46108/realms/prodigital"
+config = dict(coreUrl="http://127.0.0.1:46109", oidcIssuer=issuer,
               oidcClientId="vitrine-site", basePath="/espace-client", allowLocalHttp=True)
 offer = "/souscrire?application=atlas&plan=pro&interval=year&quantity=5&option=a:2&option=b:3"
 
@@ -67,7 +67,8 @@ with sync_playwright() as pw:
         create = page.locator('main a[href$="/inscription"]')
         login.wait_for()
         page.evaluate("document.fonts.ready")
-        assert not page.locator("footer, pd-wait").count()
+        page.locator("pd-loading dialog").wait_for(state="detached")
+        assert not page.locator("footer").count()
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         assert page.locator("aside").first.evaluate("e=>getComputedStyle(e).backgroundColor") == "rgb(252, 251, 247)"
         for prop in ["width","height"]:
@@ -88,14 +89,14 @@ with sync_playwright() as pw:
         login.wait_for()
         page.emulate_media(reduced_motion="reduce" if width in (320,820) else "no-preference")
         login.click()
-        wait = page.locator("pd-wait dialog")
+        wait = page.locator("pd-loading dialog")
         assert not wait.count()
         page.clock.fast_forward(700)
         wait.wait_for()
-        assert wait.locator("use").count() == 2
+        assert wait.locator("path").count() == 2
         assert wait.evaluate("e=>e.getAnimations({subtree:true}).length") == (0 if width in (320,820) else 2)
         shot("chargement")
-        page.clock.fast_forward(16000)
+        page.clock.fast_forward(20000)
         page.get_by_role("button", name="Réessayer").wait_for()
         assert not wait.locator("svg").count()
         shot("delai")
@@ -123,15 +124,16 @@ with sync_playwright() as pw:
         assert page.evaluate("JSON.parse(localStorage.getItem('pda.oidc.resume')).returnTo") == offer
         page.goto(base+"/espace-client/auth/callback?error=access_denied")
         page.locator('main [role="alert"]').wait_for()
-        assert not page.locator("footer, pd-wait").count()
+        page.locator("pd-loading dialog").wait_for(state="detached")
+        assert not page.locator("footer").count()
         shot("retour")
         # A stalled initial load on an OIDC callback must never offer a replay.
         page.evaluate("""() => {
-            document.body.append(document.createElement('pd-wait'));
+            document.querySelector('#pd-account-loading').setAttribute('active', '');
         }""")
-        page.clock.fast_forward(16000)
-        page.locator("pd-wait dialog a").wait_for()
-        assert not page.locator("pd-wait button, pd-wait svg").count()
+        page.clock.fast_forward(20000)
+        page.locator("pd-loading dialog a").wait_for()
+        assert not page.locator("pd-loading button, pd-loading svg").count()
         page.goto(base+"/espace-client/invitation")
         page.get_by_role("heading", name="Invitation", exact=True).wait_for()
         assert not page.locator("footer").count()

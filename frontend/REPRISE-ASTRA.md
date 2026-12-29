@@ -1,6 +1,14 @@
 ﻿# Reprise de Vitrine
 
-Branche `astra/vitrine-refonte` basée sur `commercial/refonte-2026-12` à 53bb14d (PR #10). Conserver cette base pour la recette. Les changements portent sur frontend et les fonctions de transformation du catalogue dans shared. Aucun changement dans backend.
+Branche `astra/dernieres-corrections-2026-12` basée sur `32d824c`. La rc.12 provient du commit Account `83af966e1096044b6c035765b59526f51b84f399`.
+
+## Account 1.0.0-rc.12 et chargement commun · 29 décembre 2026
+
+La Vitrine sert `@prodigital/loading` 1.8.0 avant la configuration publique et laisse Account reprendre le même élément. Les libellés de connexion et les transitions sont dans Account. Le site pré-rendu reste lisible immédiatement. Le rendu serveur installe aussi l’archive de chargement lors de la construction de son image.
+
+- SHA-256 de la rc.12 : `3ce09877dd801d0a3182b7f436c8d56d45d8b6bd375fc57904539f438a0fa927`.
+- SHA-256 du chargement : `1549a7129a5d589fec79be26d57bfbf3db11ffe6b0200a71cc7ca1702aa620f4`.
+- Recette locale après la construction du site avec `python scripts/test-auth.py` (réponses simulées).
 
 ## Account 1.0.0-rc.11 · 29 décembre 2026 · PR #12
 
