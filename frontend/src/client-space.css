@@ -1,5 +1,13 @@
 @font-face { font-family: Outfit; src: url(/assets/outfit.ttf); font-display: swap; font-weight: 100 900 }
-:root {--site-primary:#224ada;--site-secondary:#10202b;--site-header:91px}
+:root {
+ --site-primary:#224ada;--site-secondary:#10202b;--site-header:91px;
+ --background:#f8f7f2;--foreground:#10202b;--card:white;--popover:white;
+ --muted:#e8ebe6;--muted-foreground:#394e5a;--border:#cdd4cd;--input:#87949b;
+ --primary:#2148d5;--action:#122c46;--primary-foreground:white;--primary-soft:#e8edff;
+ --accent:#eef0ea;--ring:var(--site-primary);color-scheme:only light;
+ --destructive:#891928;--destructive-soft:#fdecea;--success:#0f7a4d;--success-soft:#e5f6ee;
+ --warning:#8a5a00;--warning-soft:#fbf1d8;--secondary:#137346;--secondary-foreground:white
+}
 @media(max-width:680px){:root {--site-header:71px}}
 #espace-client {font-family:Outfit,Arial,sans-serif}
 #espace-client :is(.header,.pd,.pd-client-unavailable) {
@@ -24,12 +32,12 @@
 #espace-client .min-h-dvh:has(>aside.bg-action) {
   font:400 18px/1.5 Outfit,sans-serif;min-height:calc(100dvh - var(--site-header));background:#f8f7f2;color:#10202b
 }
-#espace-client aside.bg-action {padding:clamp(36px,5vw,100px);background:radial-gradient(ellipse at 90% 95%,#244563,transparent 72%),#0b1d30;color:white;gap:46px}
-#espace-client aside.bg-action p {color:white;font-size:18px;line-height:1.55}
+#espace-client aside.bg-action {padding:clamp(36px,5vw,100px);background:#fcfbf7;color:#10202b;border-right:1px solid #dcded8;gap:46px}
+#espace-client aside.bg-action p {color:#394e5a;font-size:18px;line-height:1.55}
 #espace-client aside.bg-action > p:first-child {display:flex;align-items:center;gap:14px;font-size:16px}
-#espace-client aside.bg-action > p:first-child:before {content:"";height:2px;width:42px;background:#dcfa68}
+#espace-client aside.bg-action > p:first-child:before {content:"";height:2px;width:42px;background:#224ada}
 #espace-client aside.bg-action > div p:first-child {
-  font:italic 400 clamp(40px,3.8vw,68px)/1.09 Editorial,Georgia,serif;letter-spacing:-.03em;max-width:18ch;text-wrap:balance;margin-bottom:28px
+  color:#10202b;font:italic 400 clamp(40px,3.8vw,68px)/1.09 Editorial,Georgia,serif;letter-spacing:-.03em;max-width:18ch;text-wrap:balance;margin-bottom:28px
 }
 #espace-client aside.bg-action > p:last-child {font-size:15px}
 #espace-client aside.bg-action + main {padding:clamp(32px,4vw,70px) 6%;min-width:0}
@@ -57,7 +65,7 @@
 }
 @media(max-width:1023px){
  #espace-client .min-h-dvh:has(>aside.bg-action) {display:flex;flex-direction:column}
- #espace-client aside.bg-action {display:block;padding:20px 6%}
+ #espace-client aside.bg-action {display:block;padding:20px 6%;border-right:0;border-bottom:1px solid #dcded8}
  #espace-client aside.bg-action > :not(:first-child),#espace-client aside.bg-action + main>div>p:first-child {display:none}
  #espace-client aside.bg-action + main {flex:1}
 }
@@ -80,7 +88,7 @@
 #espace-client .rail nav a.active svg {color:#dcfa68}
 #espace-client .workspace main section {border-radius:18px}
 #espace-client .workspace main :is(button,a.bg-action):not([role=switch]) {border-radius:24px}
-:root:not(.dark) #espace-client .workspace {
+#espace-client .workspace {
  --sidebar:#fcfbf7;--sidebar-foreground:#132f43;--border:#d9dfdf;
  --background:#f7f6f1;--foreground:#102234;--muted-foreground:#526373;
  background:var(--background);color:var(--foreground)

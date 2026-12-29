@@ -44,7 +44,7 @@ with sync_playwright() as pw:
     browser = pw.chromium.launch()
     for width, height in [(1440,900), (820,1180), (390,844), (320,640)]:
         discovery, errors, opened = [], [], []
-        page = browser.new_page(viewport=dict(width=width,height=height), locale="fr-FR")
+        page = browser.new_page(viewport=dict(width=width,height=height), locale="fr-FR", color_scheme="dark")
         page.set_default_timeout(5000)
         page.route("**/*", serve)
         page.on("pageerror", lambda e: errors.append(str(e)))
@@ -69,6 +69,7 @@ with sync_playwright() as pw:
         page.evaluate("document.fonts.ready")
         assert not page.locator("footer, pd-wait").count()
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        assert page.locator("aside").first.evaluate("e=>getComputedStyle(e).backgroundColor") == "rgb(252, 251, 247)"
         for prop in ["width","height"]:
             assert login.bounding_box()[prop] == create.bounding_box()[prop]
         login.focus()
@@ -138,7 +139,7 @@ with sync_playwright() as pw:
             idToken:'simulation', organizations:[{slug:'test',name:'Entreprise test'}]
         }))""")
         page.goto(base+"/espace-client/choisir-organisation")
-        page.locator("footer").wait_for()
+        assert not page.locator("footer").count()
         page.get_by_role("button", name="Entreprise test").click()
         page.locator('main [role="alert"] > h1').wait_for()
         page.locator("footer").wait_for(state="detached")
