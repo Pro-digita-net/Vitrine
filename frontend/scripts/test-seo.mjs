@@ -21,7 +21,7 @@ for(const path of Object.keys(pages)){
  assert(!/<a [^>]*href="[^"]*[?&]trial=true/.test(html),path+' essai direct');
  if(path==='/expertises'){
   assert.equal((html.match(/aria-controls="journey-answer"/g)||[]).length,3);
-  assert.equal((html.split('id="journey-answer"')[1].split("</ol>")[0].match(/<li><h3>/g)||[]).length,4);
+  assert.equal((html.split('id="journey-answer"')[1].split("</ol>")[0].match(/<li tabindex="0"><h3>/gi)||[]).length,4);
   assert(html.includes('<span aria-current="page">Prestations</span>'));
  }
  assert.equal((navbar.match(/href="\/espace-client\/connexion"/g)||[]).length,1,path+' lien client unique');

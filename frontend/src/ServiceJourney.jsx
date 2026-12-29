@@ -30,12 +30,10 @@ const journeys = {
 export function ServiceJourney({ situations, method }) {
   const [index, setIndex] = useState(0);
   const section = useRef(null);
-  const timer = useRef();
   const items = situations.items.filter(item => item.title);
   const selected = items[index] ? index : 0;
   const item = items[selected];
   const scenario = expertiseSituations.find(entry => entry.title === item?.title);
-  const cancel = () => clearTimeout(timer.current);
   useEffect(() => {
     const node = section.current;
     if (!node || !window.IntersectionObserver) return;
@@ -46,16 +44,14 @@ export function ServiceJourney({ situations, method }) {
       }
     }, {threshold:.15});
     observer.observe(node);
-    return () => { observer.disconnect(); cancel(); };
+    return () => observer.disconnect();
   }, [situations.visible,items.length]);
   if (!situations.visible || !item) return null;
-  const choose = i => { cancel(); setIndex(i); };
   function move(event,i) {
     const next = {ArrowDown:i+1,ArrowRight:i+1,ArrowUp:i-1,ArrowLeft:i-1,Home:0,End:items.length-1}[event.key];
     if (next == null) return;
     event.preventDefault();
     const target = (next + items.length) % items.length;
-    choose(target);
     event.currentTarget.parentNode.children[target].focus();
   }
   return <section className="journey" ref={section} aria-labelledby="journey-title">
@@ -65,13 +61,7 @@ export function ServiceJourney({ situations, method }) {
         <h2 id="journey-title">{rich(situations.title)}</h2>
         <div className="journey-options" role="group" aria-label="Choisir votre situation">
           {items.map(({title},i) => <button key={title+i} aria-pressed={i===selected}
-            aria-controls="journey-answer" onKeyDown={event => move(event,i)} onClick={() => choose(i)}
-            onPointerEnter={event => {
-              if (event.pointerType === "mouse" && window.matchMedia("(hover:hover)").matches) {
-                cancel();
-                timer.current = setTimeout(() => choose(i), 110);
-              }
-            }} onPointerLeave={cancel}>
+            aria-controls="journey-answer" onKeyDown={event => move(event,i)} onClick={() => setIndex(i)}>
             <small>0{i+1}</small>{title}<ArrowRight aria-hidden="true" size={22} />
           </button>)}
         </div>
@@ -80,7 +70,7 @@ export function ServiceJourney({ situations, method }) {
         {method.visible && <p className="journey-label">{method.eyebrow}</p>}
         <p className="journey-lead">{item.description}</p>
         {method.visible && <ol key={selected}>
-          {method.steps.map((step,i) => <li key={step.title+i}>
+          {method.steps.map((step,i) => <li key={step.title+i} tabIndex={0}>
             <h3>{step.title}</h3>
             <p>{defaults[i]?.description === step.description && defaults[i].title === step.title
               ? journeys[scenario?.id]?.[i] ?? step.description : step.description}</p>
