@@ -172,6 +172,35 @@ test("jetons : signature, émetteur, audience, expiration, algorithme et organis
   assert.equal((() => { try { auth.requirePermission(reader, "cms.publish"); } catch (e) { return e.status; } })(), 403, "un jeton valide ne donne pas le droit de publier");
 });
 
+test("STU-01 : session expirée, réglage manquant et droit manquant ne se confondent pas ; aucun refus n'est levé", async () => {
+  const jwks = await serve((req, res) => { res.writeHead(200, { "content-type": "application/json" }); res.end(JSON.stringify({ keys: [jwk] })); });
+  config.oidc.jwksUrl = jwks;
+  auth.resetAuthCache();
+  const past = Math.floor(Date.now() / 1000) - 120;
+  const why = async (token) => { const e = await auth.authenticate(reqWith(token)).catch((x) => x); return [e.status, e.code, e.details]; };
+  assert.deepEqual(await why(null), [401, "missing_token", undefined]);
+  assert.deepEqual(await why(jwt({ exp: past })), [401, "token_expired", undefined]);
+  // Jeton réel de Studio aujourd'hui : authentique, audience d'un autre client, ni organisation ni rôle du site.
+  const studio = { aud: ["prodigital-core", "account"], azp: "prodigital-studio", organization: undefined, realm_access: { roles: ["offline_access"] } };
+  assert.deepEqual(await why(jwt(studio)), [401, "audience_missing", { expected: "vitrine-admin" }]);
+  assert.deepEqual(await why(jwt({ ...studio, exp: past })), [401, "token_expired", undefined], "expiré d'abord : se reconnecter a un sens");
+  // Une audience annoncée dans un jeton falsifié ne renseigne pas l'appelant.
+  assert.deepEqual(await why(jwt({ aud: "studio" }, { key: other.privateKey })), [401, "invalid_token", undefined]);
+  assert.deepEqual(await why(jwt({ ...studio, aud: ["prodigital-core", "vitrine-admin"] })), [403, "organization", { cause: "missing" }]);
+  assert.deepEqual(await why(jwt({ organization: "autre-org" })), [403, "organization", { cause: "mismatch" }]);
+  // Audience multiple et organisation réglées, aucun rôle : authentifié, sans aucun droit.
+  const bare = await auth.authenticate(reqWith(jwt({ ...studio, aud: ["prodigital-core", "vitrine-admin"], organization: "prodigital" })));
+  assert.deepEqual([...bare.permissions], []);
+  const need = (id, ...p) => { try { auth.requirePermission(id, ...p); return null; } catch (e) { return [e.status, e.code, e.details]; } };
+  assert.deepEqual(need(bare, "cms.read", "cms.write"), [403, "forbidden", { missing: ["cms.read", "cms.write"] }]);
+  // Réglage complet : seulement les permissions du site ; un rôle d'un autre client n'en donne aucune.
+  const full = await auth.authenticate(reqWith(jwt({ aud: ["prodigital-core", "vitrine-admin"], realm_access: { roles: [] },
+    resource_access: { "vitrine-admin": { roles: ["cms.read", "requests.read", "admin"] }, "prodigital-studio": { roles: ["cms.publish"] } } })));
+  assert.deepEqual([...full.permissions].sort(), ["cms.read", "requests.read"]);
+  assert.equal(need(full, "cms.read"), null);
+  assert.deepEqual(need(full, "cms.publish"), [403, "forbidden", { missing: ["cms.publish"] }]);
+});
+
 test("fichiers : type réel vérifié, SVG et HTML refusés, stockage par empreinte", async () => {
   const png = Buffer.from("89504e470d0a1a0a0000000d49484452", "hex");
   assert.equal(media.sniffType(png), "image/png");

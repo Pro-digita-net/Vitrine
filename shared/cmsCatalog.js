@@ -4,6 +4,8 @@
  * Une réponse 200 avec data: [] est une collection volontairement vide (pas de repli statique).
  */
 
+import { presentationUrl } from "./presentation.js";
+
 // Modulable via CMS (publié uniquement) : SaaS, formations, formulaire, expertises (prestations) et textes des
 // pages (collection `pages`, voir siteContent.js). Page Projets retirée.
 export const CMS_COLLECTIONS = {
@@ -47,6 +49,9 @@ export function mapEntry(entry, { base = "", org = "" } = {}) {
   if (!Array.isArray(item.features)) item.features = [];
   if (!Array.isArray(item.deliverables)) item.deliverables = [];
   if (!Array.isArray(item.questions)) item.questions = [];
+  // Présentation externe : une adresse refusée est ignorée, la carte ouvre alors la page interne.
+  const external = presentationUrl(content.presentationUrl, { local: true });
+  if (external) item.presentationUrl = external; else delete item.presentationUrl;
   if (content.logo) item.logoUrl = mediaUrl(base, org, content.logo);
   if (Array.isArray(content.gallery)) item.gallery = content.gallery.map(x => ({ ...x, src: mediaUrl(base, org, x.media_id) }));
   const mediaId = content.media_id || content.mediaId;

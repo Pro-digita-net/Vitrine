@@ -11,6 +11,7 @@
     "build:ssr": "vite build --ssr src/entry-server.jsx"
   },
   "dependencies": {
+    "@prodigital/loading": "file:vendor/prodigital-loading-1.8.0.tgz",
     "@gsap/react": "^2.1.2",
     "gsap": "^3.15.1",
     "lucide-react": "^0.468.0",
@@ -21,5 +22,8 @@
   "devDependencies": {
     "@vitejs/plugin-react": "^4.4.0",
     "vite": "^7.0.0"
+  },
+  "optionalDependencies": {
+    "@prodigital/espace-client": "file:vendor/prodigital-espace-client-1.0.0-rc.12.tgz"
   }
 }

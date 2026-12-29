@@ -11,7 +11,7 @@
     "start": "node src/index.js",
     "migrate": "node src/cli.js migrate",
     "ops": "node src/cli.js",
-    "test": "node --test test/unit.test.js test/lot07.test.js",
+    "test": "node --test test/unit.test.js test/lot07.test.js test/commerce-offers.test.js",
     "test:integration": "node test/integration.mjs",
     "test:atlas": "node test/run-atlas-cross.mjs",
     "cms:import": "node src/cli.js cms-import",

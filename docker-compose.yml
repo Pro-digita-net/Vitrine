@@ -55,6 +55,14 @@ services:
       PORT: "8788"
       # Obligatoire : base PostgreSQL (rôle `site_vitrine`, schéma `site`).
       ACCOUNT_PUBLIC_URL: ${ACCOUNT_PUBLIC_URL:-}
+      # Espace client servi par le site sous /espace-client ; fermé tant que l'identifiant OIDC est vide. Valeurs publiques.
+      CLIENT_SPACE_OIDC_CLIENT_ID: ${CLIENT_SPACE_OIDC_CLIENT_ID:-}
+      CLIENT_SPACE_OIDC_ISSUER: ${CLIENT_SPACE_OIDC_ISSUER:-}
+      CLIENT_SPACE_CORE_URL: ${CLIENT_SPACE_CORE_URL:-}
+      CLIENT_SPACE_SUPPORT_URL: ${CLIENT_SPACE_SUPPORT_URL:-}
+      CLIENT_SPACE_DOCS_URL: ${CLIENT_SPACE_DOCS_URL:-}
+      CLIENT_SPACE_CONTACT_EMAIL: ${CLIENT_SPACE_CONTACT_EMAIL:-}
+      CONFIGURATOR_PER_MINUTE: ${CONFIGURATOR_PER_MINUTE:-60}
       CORE_API_URL: ${CORE_API_URL:-https://api.pro-digital.net}
       CORE_REGISTRY_TOKEN: ${CORE_REGISTRY_TOKEN:-}
       CORE_REGISTRY_TOKEN_FILE: ${CORE_REGISTRY_TOKEN_FILE:-}

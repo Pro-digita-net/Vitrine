@@ -8,6 +8,7 @@
 // Brouillons, entrées archivées et fichiers non publiés n'apparaissent jamais en public.
 
 import { adminSoftware, marketing, publishedSoftware, verifyCode } from "./commerce-catalog.js";
+import { PRESENTED, presentationUrl } from "../../../shared/presentation.js";
 import { createHash } from "node:crypto";
 import { config } from "./config.js";
 import { features, getPool, withTransaction } from "./db.js";
@@ -130,6 +131,16 @@ function parseDraft(value) {
   if (Buffer.byteLength(JSON.stringify(value)) > 262144) throw new HttpError(413, "draft", "Contenu trop volumineux (256 ko).");
   return value;
 }
+/** Présentation externe d'une prestation : adresse contrôlée ici, à l'écriture comme à la publication. Vide ou null : page interne. */
+const LOCAL = /^http:\/\/(127\.0\.0\.1|localhost)(:|\/|$)/;
+function presented(collection, draft) {
+  if (!PRESENTED.includes(collection) || !("presentationUrl" in draft)) return draft;
+  const { presentationUrl: raw, ...rest } = draft;
+  if (raw === null || raw === "") return rest;
+  const href = presentationUrl(raw, { local: LOCAL.test(config.accountPublicUrl) });
+  if (!href) throw new HttpError(422, "presentation_url", "Adresse de présentation refusée : indiquez une adresse https:// complète, sans identifiant ni mot de passe.");
+  return { ...rest, presentationUrl: href };
+}
 const parseSlug = (value) => {
   if (typeof value !== "string" || !SLUG_RE.test(value)) throw new HttpError(422, "slug", "Identifiant : minuscules, chiffres et tirets (120 max).");
   return value;
@@ -228,7 +239,7 @@ const ADMIN_ROUTES = [
     if (body.collection === "faq" && !(await features()).faq) throw new HttpError(503, "migration_required", "La FAQ nécessite la migration 004 de la base.");
     const slug = parseSlug(body.slug);
     const code = body.collection === "saas" ? await verifyCode(body.core_application_code) : null;
-    const draft = code ? marketing(parseDraft(body.draft)) : parseDraft(body.draft);
+    const parsed = presented(body.collection, parseDraft(body.draft)), draft = code ? marketing(parsed) : parsed;
     const order = body.sort_order === undefined ? 0 : parseOrder(body.sort_order);
     if ((body.collection === "media") !== isUuid(body.file_id)) throw new HttpError(422, "file_id", "file_id requis pour un média, interdit sinon.");
     const row = await withTransaction(async (client) => {
@@ -290,6 +301,7 @@ const ADMIN_ROUTES = [
       if (entry.archived_at) throw new HttpError(409, "archived", "Entrée archivée : restaurez-la avant de la modifier.");
       if (changes.code && (entry.collection !== "saas" || entry.core_application_code || entry.published_revision_id))
         throw new HttpError(409, "binding", "Seule une fiche historique dépubliée peut être rattachée.");
+      if (changes.draft) changes.draft = presented(entry.collection, changes.draft);
       if (entry.collection === "saas" && changes.draft) changes.draft = marketing(changes.draft);
       // L'URL publique dépend du slug : changer celui d'une entrée publiée doit passer par une dépublication.
       if (changes.slug && changes.slug !== entry.slug && entry.published_revision_id) {
@@ -318,6 +330,7 @@ const ADMIN_ROUTES = [
         if (!entry.draft.description?.trim?.()) throw new HttpError(422, "description", "Complétez la description avant publication.");
         entry.draft = marketing(entry.draft);
       }
+      entry.draft = presented(entry.collection, entry.draft);
       const rev = await nextRevision(client, entry, entry.draft, "publish", ctx);
       await client.query(
         "UPDATE cms.entries SET published_revision_id = $2, published_at = clock_timestamp(), published_by = $3, updated_by = $3 WHERE id = $1",
@@ -376,6 +389,7 @@ const ADMIN_ROUTES = [
       if (!rows[0]) throw new HttpError(404, "not_found", "Révision introuvable.");
       // Les anciennes révisions restent intactes. Ne jamais republier de données commerciales historiques.
       if (entry.collection === "saas") rows[0].content = marketing(rows[0].content);
+      rows[0].content = presented(entry.collection, rows[0].content);
       const rev = await nextRevision(client, entry, rows[0].content, "restore", ctx, rows[0].id);
       await client.query(
         `UPDATE cms.entries SET draft = $2::jsonb, published_revision_id = $3, published_at = clock_timestamp(),

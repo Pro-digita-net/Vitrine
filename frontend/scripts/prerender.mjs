@@ -2,7 +2,11 @@ import { createServer } from 'vite';
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { pages, origin, metadata, tags } from '../src/seo.js';
 const escape = s => String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const template=await readFile('dist/index.html','utf8');
+// Le titre pré-rendu peut être peint dès que le style est disponible.
+const template=(await readFile('dist/index.html','utf8')).replace(
+  /(<script type="module"[^>]+><\/script>\s*<link rel="modulepreload"[^>]+>)(\s*)(<link rel="stylesheet"[^>]+>)/,
+  '$3$2$1'
+);
 // Coquille de l'application (sans contenu pré-rendu) : servie pour les pages publiées depuis l'administration.
 await writeFile('dist/_app.html',template);
 // Coquille du rendu serveur (nginx SSI) : en-tête et contenu insérés par le backend avec les contenus publiés.
@@ -22,6 +26,6 @@ try {
   await mkdir(target.slice(0,target.lastIndexOf('/')),{recursive:true}); await writeFile(target,html);
  }
  await writeFile('dist/sitemap.xml','<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+Object.keys(pages).filter(p=>p!=='/souscrire').map(p=>'<url><loc>'+origin+p+'</loc></url>').join('')+'</urlset>');
- await writeFile('dist/robots.txt','User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /admin\nSitemap:'+origin+'/sitemap.xml\n');
+ await writeFile('dist/robots.txt','User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /admin\nDisallow: /espace-client\nSitemap:'+origin+'/sitemap.xml\n');
  console.log('SEO : '+Object.keys(pages).length+' pages HTML, sitemap et robots générés.');
 } finally { await server.close(); }

@@ -393,3 +393,35 @@ textarea.a-input { resize: vertical; line-height: 1.5; }
 .software-info { display:grid; gap:14px; overflow-wrap:anywhere }
 .software-info p { margin:4px 0 }
 @media(max-width:680px){.software-row {align-items:stretch;flex-direction:column;padding:18px}.software-actions .a-btn{white-space:normal;height:auto;min-height:44px}}
+
+.a-index { display:flex; flex-wrap:wrap; gap:8px 16px; padding:16px; }
+.a-index h2 { width:100%; font-size:1rem; }
+.a-index a { text-decoration:underline; text-underline-offset:3px; }
+.a-section { scroll-margin-top:88px; }
+@media (max-width:640px) {
+  .a-notice { display:grid; grid-template-columns:20px minmax(0,1fr); }
+  .a-notice > .a-btn { grid-column:1 / -1; width:100%; white-space:normal; }
+  .a-index a { display:flex; align-items:center; min-height:44px; }
+}
+
+details > summary { list-style: none; cursor: pointer; }
+details > summary::-webkit-details-marker { display: none; }
+details > summary:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+details:not(.publishedContext, .contact-optional, .a-method) > summary:not(:has(svg)) {
+  display: flex; align-items: center; justify-content: space-between; gap: .75rem;
+  padding: .6rem .8rem; min-height: 44px; border-radius: .65rem;
+  background: color-mix(in srgb, currentColor 6%, transparent); font-weight: 600;
+}
+details:not(.publishedContext, .contact-optional, .a-method) > summary:not(:has(svg))::after {
+  content: ""; flex: none; width: 1rem; height: 1rem;
+  background: linear-gradient(currentColor 0 0) center / 100% 2px no-repeat,
+              linear-gradient(currentColor 0 0) center / 2px 100% no-repeat;
+}
+details[open] > summary:not(:has(svg))::after { background-size: 100% 2px, 0 0; }
+
+.a-presentation { min-width: 0; margin: 0; padding: 18px; gap: 8px; }
+.a-presentation legend { font-weight: 650; padding-inline: 5px; }
+.a-presentation label:has(input[type=radio]) { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; }
+.a-presentation input[type=radio] { width: 18px; height: 18px; margin: 0; }
+.a-presentation code { color: var(--muted); overflow-wrap: anywhere; }
+.a-presentation .a-input { margin-top: 6px; }

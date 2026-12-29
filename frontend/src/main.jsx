@@ -1,3 +1,4 @@
+import { PresentationLink } from "./PresentationChoice.jsx";
 import React, { useEffect, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -5,7 +6,6 @@ import {
   Routes,
   Route,
   Link,
-  NavLink,
   useLocation,
   useParams,
   useSearchParams,
@@ -45,16 +45,22 @@ import {
   Lock,
   Clock3,
 } from "lucide-react";
-import { ContentProvider, imageSrc, useCatalog, usePage, useSite } from "./cms.jsx";
+import { ContentProvider, publicCopy, imageSrc, useCatalog, usePage, useSite } from "./cms.jsx";
 import { faqFor } from "../../shared/cmsCatalog.js";
 import { startTracking, trackPage } from "./tracking.js";
 import { rich, paragraphs } from "./rich.jsx";
-import { definitionFor, readContent, safeHref, SITE_PAGES } from "../../shared/siteContent.js";
-import { usePageMotion } from "./motion";
+import { definitionFor, readContent, safeHref, SITE_SLUG, SITE_PAGES } from "../../shared/siteContent.js";
+
 import { updateMetadata } from "./seo.js";
 import ContactForm from "./ContactForm.jsx";
-import { CommerceCatalog, CommerceDetail, ComparePage, DemoPage, HomeCommerce, PricingPage, SubscribePage, TrialPage } from "./commerce.jsx";
+import { CommerceCatalog, CommerceDetail, LegacyCommerce, SubscribePage } from "./commerce.jsx";
+import { commercialText, Opening, ServiceShortcuts, SoftwareShowcase, ServiceList, Invitation, editorial } from "./Showcase.jsx";
+import { ServiceJourney } from "./ServiceJourney.jsx";
+import { Header, Footer } from "./SiteChrome.jsx";
 import "./styles.css";
+import "./hybrid.css";
+import "./interface.css";
+import "./chrome.css";
 
 const icons = {
   monitor: Monitor,
@@ -106,117 +112,6 @@ function Eyebrow({ number, children }) {
     </p>
   );
 }
-function Brand() {
-  return (
-    <Link to="/" className="brand" aria-label="ProDigital, accueil">
-      <img src="/assets/brand/prodigital-connexion.svg" alt="" />
-      <span>
-        ProDigital<span className="brand-dot">®</span>
-      </span>
-    </Link>
-  );
-}
-
-/** Lien d'un contenu éditable : interne (React Router) ou externe. */
-function SmartLink({ to, children, ...props }) {
-  const href = safeHref(to) || "/";
-  if (href.startsWith("/")) return <Link to={href} {...props}>{children}</Link>;
-  return <a href={href} {...props}>{children}</a>;
-}
-function Header() {
-  const header = useSite().sections.header;
-  const [open, setOpen] = useState(false);
-  const { pathname } = useLocation();
-  useEffect(() => {
-    setOpen(false);
-  }, [pathname]);
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e) => {
-      if (e.key === "Escape") setOpen(false);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open]);
-  return (
-    <header className="header">
-      <div className="header-inner">
-        <Brand />
-        <nav
-          id="main-nav"
-          className={open ? "nav open" : "nav"}
-          aria-label="Navigation principale"
-        >
-          {header.visible && header.items.map((item, i) => (safeHref(item.to).startsWith("/") ? (
-            <NavLink key={`${item.to}-${i}`} to={safeHref(item.to)}>
-              {item.label}{item.tag ? <>{" "}<span className="nav-tag">{item.tag}</span></> : null}
-            </NavLink>
-          ) : (
-            <a key={`${item.to}-${i}`} href={safeHref(item.to)}>{item.label}{item.tag ? <>{" "}<span className="nav-tag">{item.tag}</span></> : null}</a>
-          )))}
-          <Link className="mobile-contact" to="/contact">
-            {header.mobileContactLabel}
-          </Link>
-        </nav>
-        <SmartLink className="button" to={header.ctaLink}>
-          {header.ctaLabel} <Arrow />
-        </SmartLink>
-        <button
-          className="menu-button"
-          aria-expanded={open}
-          aria-controls="main-nav"
-          aria-label={open ? "Fermer le menu" : "Ouvrir le menu"}
-          onClick={() => setOpen(!open)}
-        >
-          {open ? <X /> : <Menu />}
-        </button>
-      </div>
-    </header>
-  );
-}
-function Footer() {
-  const { company, footer, social } = useSite().sections;
-  const socialLinks = social.visible ? social.links.filter((l) => l.label && safeHref(l.url)) : [];
-  const hasCoordinates = company.phone || company.address;
-  return (
-    <footer className="footer" itemScope itemType="https://schema.org/Organization">
-      <meta itemProp="name" content={company.name} />
-      <meta itemProp="url" content="https://pro-digital.net" />
-      <meta itemProp="email" content={company.email} />
-      <div className="container footer-top">
-        <Brand />
-        <p>{rich(footer.tagline, company.email)}</p>
-        <div>
-          {footer.links.map((link, i) => <SmartLink key={`${link.to}-${i}`} to={link.to}>{link.label}</SmartLink>)}
-        </div>
-        <a href={`mailto:${company.email}`}>
-          {company.email}
-          <Arrow />
-        </a>
-      </div>
-      {(hasCoordinates || socialLinks.length > 0) && (
-        <div className="container footer-extra">
-          {hasCoordinates && (
-            <address>
-              {company.phone && <a href={`tel:${company.phone.replace(/[^+\d]/g, "")}`} itemProp="telephone">{company.phone}</a>}
-              {company.address && <span itemProp="address">{rich(company.address)}</span>}
-            </address>
-          )}
-          {socialLinks.length > 0 && (
-            <nav aria-label="Réseaux sociaux">
-              {socialLinks.map((l, i) => <a key={`${l.url}-${i}`} href={safeHref(l.url)} target="_blank" rel="noopener noreferrer" itemProp="sameAs">{l.label} <ArrowUpRight size={14} aria-hidden="true" /></a>)}
-            </nav>
-          )}
-        </div>
-      )}
-      <div className="container footer-bottom">
-        <span>© {new Date().getFullYear()} {company.name}</span>
-        <span>{footer.bottomText}</span>
-        <Link to="/confidentialite">{footer.privacyLabel}</Link>
-      </div>
-    </footer>
-  );
-}
 /** Bandeau de contact : contenu de la page s'il est fourni, sinon bandeau commun des paramètres du site. */
 function ContactBand({ content }) {
   const site = useSite();
@@ -258,10 +153,11 @@ function Breadcrumb({ items }) {
 }
 
 function ProductCard({ product }) {
+  const target = useCatalog().commerce?.products.some(p => p.application === product.application) ? "/logiciels/" + product.application : "/solutions/" + product.id;
   const { cardLabel } = usePage("solutions").sections.search;
   return (
-    <Link className="product-card" to={`/solutions/${product.id}`}>
-      {(product.image || product.logoUrl) && <img className="detail-visual" src={product.image || product.logoUrl} alt={product.imageAlt || ""} />}
+    <PresentationLink address={product.presentationUrl} className="product-card" to={target}>
+      {(product.image || product.logoUrl) && <img loading="lazy" decoding="async" className="detail-visual" src={product.image || product.logoUrl} alt={product.imageAlt || ""} />}
       <div className="product-info">
         <div className="product-meta"><span className="category-label">{product.category}</span></div>
         <div className="product-title">
@@ -275,7 +171,7 @@ function ProductCard({ product }) {
           {cardLabel} <ArrowRight size={16} />
         </span>
       </div>
-    </Link>
+    </PresentationLink>
   );
 }
 function FormationPreview({ formation, large = false }) {
@@ -332,7 +228,7 @@ function FormationPreview({ formation, large = false }) {
 function FormationCard({ formation }) {
   const { cardLabel } = usePage("formations").sections.search;
   return (
-    <Link className="product-card" to={`/formations/${formation.id}`}>
+    <PresentationLink address={formation.presentationUrl} className="product-card" to={`/formations/${formation.id}`}>
       <div className="product-art">
         <FormationPreview formation={formation} />
         <span className="preview-label">Aperçu illustratif</span>
@@ -356,7 +252,7 @@ function FormationCard({ formation }) {
           {cardLabel} <ArrowRight size={16} />
         </span>
       </div>
-    </Link>
+    </PresentationLink>
   );
 }
 /** Numéro affiché d'une expertise : saisi, sinon position (01, 02…). */
@@ -367,7 +263,7 @@ function ServiceCards() {
   return (
     <div className="services-grid">
       {services.map((service, i) => (
-        <Link
+        <PresentationLink address={service.presentationUrl}
           className="service-card"
           to={`/expertises/${service.id}`}
           key={service.id}
@@ -382,7 +278,7 @@ function ServiceCards() {
           <span className="text-link">
             {cardLabel} <Arrow />
           </span>
-        </Link>
+        </PresentationLink>
       ))}
     </div>
   );
@@ -462,7 +358,36 @@ function FaqSection({ target }) {
   );
 }
 /** Méthode en étapes ; `content` : { visible, eyebrow, title, steps: [{ title, description }] }. */
+// Only animate on first entry. The default SSR and reduced-motion states are fully visible.
+function useTimeline(items) {
+  const ref = React.useRef(null);
+  useEffect(() => {
+    const grid = ref.current;
+    if (!grid || !window.IntersectionObserver || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const observer = new IntersectionObserver(entries => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        entry.target.classList.add("entered");
+        observer.unobserve(entry.target);
+      }
+    }, { rootMargin: "0px 0px -5% 0px" });
+    grid.classList.add("timeline-ready");
+    observer.observe(grid);
+    grid.querySelectorAll(".situation-item,.method-step").forEach((item, index) => {
+      item.style.setProperty("--step", index);
+      observer.observe(item);
+    });
+    return () => {
+      observer.disconnect();
+      grid.classList.remove("timeline-ready","entered");
+      grid.querySelectorAll(".entered").forEach(el => el.classList.remove("entered"));
+    };
+  }, [items?.map(item => item.title).join("|")]);
+  return ref;
+}
+
 function Method({ number = "05", content }) {
+  const timeline = useTimeline(content.steps);
   const [hoveredStep, setHoveredStep] = useState(null);
   if (!content.visible) return null;
   const steps = content.steps.filter((step) => step.title);
@@ -475,9 +400,9 @@ function Method({ number = "05", content }) {
           <h2>{rich(content.title)}</h2>
         </div>
         <div
-          className="method-grid"
+          ref={timeline} className="method-grid"
           onPointerLeave={() => setHoveredStep(null)}
-          style={{ "--method-hover": hoveredStep === null ? undefined : hoveredStep / last }}
+          style={hoveredStep === null ? undefined : { "--method-hover": hoveredStep / last }}
         >
           <div className="method-path" aria-hidden="true"><span className="method-path-fill" /></div>
           {steps.map(({ title, description }, i) => (
@@ -485,7 +410,7 @@ function Method({ number = "05", content }) {
               key={`${title}-${i}`}
               className={`method-step${hoveredStep === i ? " is-active" : ""}`}
               onPointerEnter={(event) => { if (event.pointerType !== "touch") setHoveredStep(i); }}
-              style={{ "--hover-reached": hoveredStep === null ? undefined : Number(i <= hoveredStep) }}
+              style={hoveredStep === null ? undefined : { "--hover-reached": Number(i <= hoveredStep) }}
             >
               <span className="method-node" aria-hidden="true" />
               <div className="method-step-copy">
@@ -501,70 +426,34 @@ function Method({ number = "05", content }) {
   );
 }
 function Home() {
-  const { hero, offers, vision, expertises, solutions, method, realisations: work, formations: training } = usePage("accueil").sections;
-  const { services, products, formations, realisations = [] } = useCatalog();
+  const { offers, vision, expertises, solutions, method, realisations: work, formations: training } = usePage("accueil").sections;
+  const { services, products, formations, realisations = [], pages } = useCatalog();
   const featuredWork = realisations.filter((r) => r.featured).slice(0, 2);
   const workPage = usePage("realisations").sections;
+  const custom = id => pages?.accueil?.sections?.find(section => section.id === id)?.fields?.some(field =>
+    Array.isArray(field.value) ? field.value.length : Boolean(field.value));
   return (
     <>
-      {hero.visible && <section className="hero container">
-        <div className="hero-copy">
-          <Eyebrow number="01">{hero.eyebrow}</Eyebrow>
-          <h1>{rich(hero.title)}</h1>
-          <p className="hero-italic">{hero.italic}</p>
-          <p className="hero-description">{rich(hero.text)}</p>
-          <div className="hero-actions">
-            <Button to={safeHref(hero.ctaLink) || "/contact"}>{hero.ctaLabel}</Button>
-            <SmartLink className="quiet-link" to={hero.linkTo}>
-              {hero.linkLabel} <ArrowUpRight size={16} />
-            </SmartLink>
-          </div>
-        </div>
-        <div className="hero-mobile-foot"><p>{rich(hero.mobileText)}</p><button type="button" onClick={() => document.getElementById("home-offers")?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" })}><span>Faites<br />défiler</span><ArrowDown size={18} /></button></div><div className="hero-art">
-          <div className="hero-frame">
-            {hero.image ? (
-              <img src={imageSrc(hero.image)} alt={hero.imageAlt} fetchPriority="high" />
-            ) : (
-              <img
-                src="/assets/brand/connexion-office.webp"
-                srcSet="/assets/brand/connexion-office-640.webp 640w, /assets/brand/connexion-office.webp 1254w"
-                sizes="(max-width: 680px) calc(100vw - 40px), (max-width: 1400px) 46vw, 600px"
-                alt={hero.imageAlt}
-                fetchPriority="high"
-              />
-            )}
-          </div>
-          <div className="art-note"><span className="art-note-symbol"><ArrowUpRight size={20} /></span><div>{rich(hero.note)}</div></div>
-          <div className="art-caption">
-            <span>{hero.captionLeft}</span>
-            <span>{hero.captionRight}</span>
-          </div>
-        </div>
-      </section>}
-      {offers.visible && <div id="home-offers" className="offer-strip container" aria-label="Nos domaines d’intervention">
+      <div className="pd">
+        <Opening />
+        <ServiceShortcuts />
+        <SoftwareShowcase />
+        {expertises.visible && <ServiceList heading={editorial("accueil","expertises",expertises,{
+          eyebrow:"Nos prestations", title:"Créer, conseiller, *dépanner.*", text:"",
+        })} />}
+      </div>
+      {custom("offers") && offers.visible && <div role="region" id="home-offers" className="offer-strip container" aria-label="Nos domaines d’intervention">
         <span>{rich(offers.label)}</span>
-        {services.map((service) => <Link key={service.id} to={`/expertises/${service.id}`}><Icon name={service.icon} /><span>{service.name}<small>{(service.tags || []).join(" · ")}</small></span><Arrow /></Link>)}
+        {services.map((service) => <PresentationLink address={service.presentationUrl} key={service.id} to={`/expertises/${service.id}`}><Icon name={service.icon} /><span>{service.name}<small>{(service.tags || []).join(" · ")}</small></span><Arrow /></PresentationLink>)}
       </div>}
-      {vision.visible && <section className="vision container">
+      {custom("vision") && vision.visible && <section className="vision container">
         <Eyebrow number="02">{vision.eyebrow}</Eyebrow>
         <div>
           <h2>{rich(vision.title)}</h2>
           <p>{rich(vision.text)}</p>
         </div>
       </section>}
-      {expertises.visible && <section className="expertises section dark">
-        <div className="container">
-          <div className="section-heading split">
-            <div>
-              <Eyebrow number="03">{expertises.eyebrow}</Eyebrow>
-              <h2>{rich(expertises.title)}</h2>
-            </div>
-            <p>{rich(expertises.text)}</p>
-          </div>
-          <ServiceCards />
-        </div>
-      </section>}
-      {solutions.visible && products.some(p => p.featured) && <section className="section container home-solutions">
+      {custom("solutions") && solutions.visible && products.some(p => p.featured) && <section className="section container home-solutions">
         <div className="section-heading split">
           <div>
             <Eyebrow number="04">{solutions.eyebrow}</Eyebrow>
@@ -592,7 +481,7 @@ function Home() {
           </Button>
         </div>
       </section>}
-      <Method content={method} />
+      {custom("method") && <Method content={method} />}
       {work.visible && featuredWork.length > 0 && <section className="section container home-realisations">
         <div className="section-heading split">
           <div>
@@ -607,7 +496,7 @@ function Home() {
         </div>
         <RealisationList items={featuredWork} cardLabel={workPage.heading.cardLabel} />
       </section>}
-      {training.visible && <section className="section container home-formations">
+      {training.visible && custom("formations") && <section className="section container home-formations">
         <div className="section-heading split">
           <div>
             <Eyebrow number="06">{training.eyebrow}</Eyebrow>
@@ -635,15 +524,15 @@ function Home() {
           </Button>
         </div>
       </section>}
-      <HomeCommerce />
       <FaqSection target="page:accueil" />
-      <ContactBand />
+      <div className="pd"><Invitation /></div>
     </>
   );
 }
 
 function Catalog() {
-  const { products } = useCatalog();
+  const { products, productsUnavailable, commerce } = useCatalog();
+  const unavailable = productsUnavailable || commerce?.source === "unavailable";
   const { heading, help, search, commerce: commerceLink } = usePage("solutions").sections;
   const [params, setParams] = useSearchParams();
   const query = params.get("q") || "";
@@ -688,7 +577,7 @@ function Catalog() {
         {commerceLink?.visible !== false && commerceLink?.label && <p className="commerce-inline-link"><Link className="quiet-link" to={safeHref(commerceLink.to) || "/logiciels"}>{commerceLink.label} <Arrow /></Link></p>}
       </section>
       <section className="container catalog-content">
-        <div className="catalog-controls">
+        {products.length > 0 && <><div className="catalog-controls">
           <label className="search-field">
             <Search size={20} />
             <input
@@ -703,7 +592,7 @@ function Catalog() {
             {(filtered.length === 1 ? search.countOne : search.countMany).replace("{n}", filtered.length)}
           </span>
         </div>
-        <div className="filter-list" aria-label="Filtrer par usage">
+        <div className="filter-list" role="group" aria-label="Filtrer par usage">
           {categories.map((c) => (
             <button
               key={c}
@@ -717,6 +606,8 @@ function Catalog() {
             </button>
           ))}
         </div>
+        </>}
+        {filtered.length > 0 && <h2 className="sr-only">Liste des logiciels</h2>}
         {filtered.length ? (
           <div className="products-grid">
             {filtered.slice((page - 1) * pageSize, page * pageSize).map((p) => (
@@ -726,11 +617,12 @@ function Catalog() {
         ) : (
           <div className="empty-state">
             <Search />
-            <h2>{products.length ? search.emptyTitle : "Aucun logiciel publié pour le moment."}</h2>
+            <h2 aria-live="polite">{products.length ? search.emptyTitle : unavailable ? "Catalogue momentanément indisponible." : "Aucun logiciel publié pour le moment."}</h2>
+            {!products.length && <p>{unavailable ? "Réessayez dans quelques instants." : "Vous pouvez nous contacter pour nous présenter votre besoin."}</p>}
             {products.length > 0 && <p>{search.emptyText}</p>}
-            <button hidden={!products.length} className="button" onClick={() => setParams({})}>
+            {products.length > 0 && <button className="button" onClick={() => setParams({})}>
               {search.resetLabel} <ArrowRight size={18} />
-            </button>
+            </button>}
           </div>
         )}
         {pages > 1 && (
@@ -777,7 +669,7 @@ function Catalog() {
   );
 }
 function ProductDetail() {
-  const { products } = useCatalog();
+  const { products, commerce } = useCatalog();
   const { hero, features, disclaimer, related } = usePage("solution-detail").sections;
   const { id } = useParams();
   const product = products.find((p) => p.id === id);
@@ -800,7 +692,7 @@ function ProductDetail() {
             <em>{product.tagline}</em>
           </h2>
           <p>{product.description}</p>
-          {product.available && <Button to={"/logiciels/" + product.application}>Voir les offres</Button>}
+          {commerce?.products.some(p => p.application === product.application) && <Button to={"/logiciels/" + product.application + "#tarifs"}>Voir les offres</Button>}
           <Button to={`/contact?solution=${encodeURIComponent(product.name)}`}>
             {hero.ctaLabel}
           </Button>
@@ -845,7 +737,7 @@ function ProductDetail() {
             .filter((p) => p.id !== id)
             .slice(0, 3)
             .map((p) => (
-              <Link
+              <PresentationLink address={p.presentationUrl}
                 to={`/solutions/${p.id}`}
                 className="related-card"
                 key={p.id}
@@ -854,7 +746,7 @@ function ProductDetail() {
                 <span>{p.category}</span>
                 <h3>{p.name}</h3>
                 <Arrow />
-              </Link>
+              </PresentationLink>
             ))}
         </div>
       </section>}
@@ -943,6 +835,7 @@ function FormationsCatalog() {
             </button>
           ))}
         </div>
+        {filtered.length > 0 && <h2 className="sr-only">Liste des formations</h2>}
         {filtered.length ? (
           <div className="products-grid">
             {filtered.slice((page - 1) * pageSize, page * pageSize).map((f) => (
@@ -1107,7 +1000,7 @@ function FormationDetail() {
             .filter((f) => f.id !== id)
             .slice(0, 3)
             .map((f) => (
-              <Link
+              <PresentationLink address={f.presentationUrl}
                 to={`/formations/${f.id}`}
                 className="related-card"
                 key={f.id}
@@ -1116,7 +1009,7 @@ function FormationDetail() {
                 <span>{f.category}</span>
                 <h3>{f.name}</h3>
                 <Arrow />
-              </Link>
+              </PresentationLink>
             ))}
         </div>
       </section>}
@@ -1125,31 +1018,19 @@ function FormationDetail() {
     </>
   );
 }
+const isExpertiseLabel = text => text?.trim().toUpperCase() === "NOTRE EXPERTISE";
+
 function ExpertiseIndex() {
   const { intro, domains, panels, situations, method, contact } = usePage("expertises").sections;
   const { services } = useCatalog();
   return (
     <>
-      <Breadcrumb items={[{ label: crumb("expertises") }]} />
-      {intro.visible && <section className="container page-heading expertise-intro">
-        <Eyebrow number="LE SAVOIR-FAIRE">{intro.eyebrow}</Eyebrow>
-        <h1>{rich(intro.title)}</h1>
-        {paragraphs(intro.text).map((p, i) => <p key={i}>{rich(p)}</p>)}
-      </section>}
-      {domains.visible && <section className="dark section">
-        <div className="container">
-          <div className="section-heading split">
-            <div>
-              <Eyebrow number="01">{domains.eyebrow}</Eyebrow>
-              <h2>{rich(domains.title)}</h2>
-            </div>
-            <p>{rich(domains.text)}</p>
-          </div>
-          <ServiceCards />
-        </div>
-      </section>}
-      {panels.visible && <section className="section container expertise-panels">
-        {services.map((service, i) => (
+      <Breadcrumb items={[{ label: "Prestations" }]} />
+      {(intro.visible || domains.visible) && <div className="pd"><ServiceList index domains={domains} heading={intro.visible ? editorial("expertises","intro",intro,{
+        eyebrow:"Nos prestations", title:"De quoi avez-vous *besoin ?*", text:"",
+      }) : domains} /></div>}
+      {panels.visible && services.some(service => !isExpertiseLabel(service.category || panels.eyebrow)) && <section className="section container expertise-panels">
+        {services.map((service, i) => !isExpertiseLabel(service.category || panels.eyebrow) && (
           <article className="expertise-panel" key={service.id}>
             <div className="expertise-panel-copy">
               <Eyebrow number={serviceNumber(service, i)}>{service.category || panels.eyebrow}</Eyebrow>
@@ -1160,13 +1041,9 @@ function ExpertiseIndex() {
               <p>{service.description}</p>
               {service.price && <p className="expertise-price">{service.price}</p>}
               <div className="expertise-panel-actions">
-                <Button
-                  to={`/expertises/${service.id}`}
-                  secondary
-                  className="expertise-panel-cta"
-                >
-                  {panels.ctaLabel}
-                </Button>
+                <PresentationLink address={service.presentationUrl} to={`/expertises/${service.id}`} className="button secondary expertise-panel-cta">
+                  {panels.ctaLabel} <Arrow />
+                </PresentationLink>
                 {service.id === "conseil-it" && (
                   <Link className="quiet-link" to="/formations">
                     {panels.formationsLabel} <Arrow />
@@ -1178,22 +1055,9 @@ function ExpertiseIndex() {
           </article>
         ))}
       </section>}
-      {situations.visible && <section className="section container expertise-situations">
-        <div className="section-heading">
-          <Eyebrow number="02">{situations.eyebrow}</Eyebrow>
-          <h2>{rich(situations.title)}</h2>
-        </div>
-        <div className="situations-grid">
-          {situations.items.map((situation, i) => (
-            <div className="situation-item" key={`${situation.title}-${i}`}>
-              <span className="step-index">{String(i + 1).padStart(2, "0")}</span>
-              <h3>{situation.title}</h3>
-              <p>{situation.description}</p>
-            </div>
-          ))}
-        </div>
-      </section>}
-      <Method number="03" content={method} />
+      {situations.visible && situations.items.some(item => item.title)
+        ? <ServiceJourney situations={situations} method={method} />
+        : <Method number="03" content={method} />}
       <FaqSection target="page:expertises" />
       <ContactBand content={contact} />
     </>
@@ -1214,13 +1078,13 @@ function ServiceDetail() {
     <>
       <Breadcrumb
         items={[
-          { label: crumb("expertisesParent"), to: "/expertises" },
+          { label: "Prestations", to: "/expertises" },
           { label: service.name },
         ]}
       />
       <section className="container service-hero">
         <div>
-          <Eyebrow number={serviceNumber(service, index)}>{service.category || hero.eyebrow}</Eyebrow>
+          {!isExpertiseLabel(service.category || hero.eyebrow) && <Eyebrow number={serviceNumber(service, index)}>{service.category || hero.eyebrow}</Eyebrow>}
           <h1>{service.name}</h1>
           <h2>
             <em>{service.short}</em>
@@ -1382,7 +1246,7 @@ function RealisationDetail() {
         {related.length > 0 && <div>
           <Eyebrow number="02">{detail.servicesLabel}</Eyebrow>
           <ul className="questions-list">
-            {related.map((s) => <li key={s.id}><Check aria-hidden="true" /><Link to={`/expertises/${s.id}`}>{s.name}</Link></li>)}
+            {related.map((s) => <li key={s.id}><Check aria-hidden="true" /><PresentationLink address={s.presentationUrl} to={`/expertises/${s.id}`}>{s.name}</PresentationLink></li>)}
           </ul>
         </div>}
       </section>}
@@ -1428,7 +1292,11 @@ function Studio() {
 
 function Contact() {
   const [params] = useSearchParams();
-  const { hero, next } = usePage("contact").sections;
+  const { hero: originalHero, next } = usePage("contact").sections;
+  const hero = editorial("contact","hero",originalHero,{
+    title:"Parlons de\n*votre projet.*", eyebrow:"Contact",
+    text:"Un site à créer, un logiciel à choisir ou une difficulté informatique ? Décrivez-nous votre besoin.",
+  });
   const { company } = useSite().sections;
   const initial =
     params.get("formation") ||
@@ -1450,16 +1318,18 @@ function Contact() {
             {company.email}
             <Arrow />
           </a>
-          {next.visible && <div className="contact-next">
-            <h3>{next.title}</h3>
+        </div>
+        <ContactForm key={initial} initialSubject={initial} />
+        {next.visible && <div className="contact-next">
+            <img src="/assets/desk.webp" loading="lazy" alt="" />
+            <h2>{next.title}</h2>
             {next.items.map((item, i) => (
               <p key={i}>
                 <span>{String(i + 1).padStart(2, "0")}</span> {item.text}
               </p>
             ))}
           </div>}
-        </div>
-        <ContactForm initialSubject={initial} />
+
       </section>
       <FaqSection target="page:contact" />
     </>
@@ -1505,7 +1375,7 @@ export function seoOverride(pathname, catalog) {
   if (logiciel) {
     const item = (catalog.commerce?.products ?? []).find((p) => p.application === logiciel[1]);
     if (!item) return {};
-    return { title: `${item.name} — Logiciel — ProDigital`, description: item.description || item.tagline || "", found: true };
+    return { title: `${item.name} — Logiciel — ProDigital`, description: commercialText(catalog.products.find(p => p.application === item.application), item) || item.name, found: true };
   }
   if (page && page.slug === "realisations") {
     // Page sans pré-rendu : indexable dès qu'au moins une réalisation est publiée.
@@ -1523,7 +1393,7 @@ export function seoOverride(pathname, catalog) {
   const item = list.find((x) => x.id === m[2]);
   if (!item) return {};
   const suffix = { formations: " — Formation", solutions: " — Logiciel", realisations: " — Réalisation" }[m[1]] ?? "";
-  return { title: item.seoTitle || `${item.name}${suffix} — ProDigital`, description: item.seoDescription || item.description || "", found: true };
+  return { title: item.seoTitle || `${item.name}${suffix} — ProDigital`, description: item.seoDescription || (m[1] === "solutions" ? publicCopy(item).description : item.description) || item.name, found: true };
 }
 function RouteEffects() {
   const { pathname } = useLocation();
@@ -1548,11 +1418,29 @@ function PreviewBanner() {
     </div>
   );
 }
+const PageMotion = import.meta.env.SSR ? null : React.lazy(() => import("./motion.js"));
+
+// Le formulaire est utilisable dès le premier affichage, sans attendre les animations.
+function ContactHeader() {
+  useEffect(() => {
+    if (!window.location.hash) window.scrollTo({ top: 0, behavior: "instant" });
+    const header = document.querySelector(".header");
+    const update = () => header?.classList.toggle("is-scrolled", window.scrollY > 12);
+    update();
+    window.addEventListener("scroll", update, { passive: true });
+    return () => window.removeEventListener("scroll", update);
+  }, []);
+  return null;
+}
+
 export function Shell() {
   const location = useLocation();
-  usePageMotion(location.pathname);
+
   return (
     <>
+      {!PageMotion ? null : (location.pathname.startsWith("/logiciels/") || ["", "/contact", "/expertises"].includes(location.pathname.replace(/\/$/, ""))) ? <ContactHeader key={location.pathname} /> : (
+        <React.Suspense fallback={null}><PageMotion pathname={location.pathname} /></React.Suspense>
+      )}
       <RouteEffects />
       <PreviewBanner />
       <a
@@ -1574,10 +1462,10 @@ export function Shell() {
           <Route path="/solutions/:id" element={<ProductDetail />} />
           <Route path="/logiciels" element={<CommerceCatalog />} />
           <Route path="/logiciels/:application" element={<CommerceDetail />} />
-          <Route path="/tarifs" element={<PricingPage />} />
-          <Route path="/comparer" element={<ComparePage />} />
-          <Route path="/demonstration" element={<DemoPage />} />
-          <Route path="/essai" element={<TrialPage />} />
+          <Route path="/tarifs" element={<LegacyCommerce />} />
+          <Route path="/comparer" element={<LegacyCommerce />} />
+          <Route path="/demonstration" element={<LegacyCommerce />} />
+          <Route path="/essai" element={<LegacyCommerce />} />
           <Route path="/souscrire" element={<SubscribePage />} />
           <Route path="/formations" element={<FormationsCatalog />} />
           <Route path="/formations/:id" element={<FormationDetail />} />
@@ -1596,6 +1484,11 @@ export function Shell() {
   );
 }
 function App() {
+  React.useLayoutEffect(() => {
+    const host = document.getElementById("pd-site-loading");
+    host?.setAttribute("data-mounted", "");
+    host?.removeAttribute("active");
+  }, []);
   return (
     <ContentProvider>
       <BrowserRouter>

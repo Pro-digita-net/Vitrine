@@ -6,6 +6,7 @@ ARG NODE_VERSION=22
 # --- Rendu serveur du site : même code React que le frontend, bundle autonome (npm run build:ssr) ---
 FROM node:${NODE_VERSION}-alpine AS ssr
 WORKDIR /app/frontend
+COPY frontend/vendor/prodigital-loading-*.tgz ./vendor/
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY frontend/index.html frontend/admin.html frontend/vite.config.js ./
@@ -28,7 +29,7 @@ COPY backend/contact-api/migrations ./migrations
 COPY backend/contact-api/assets ./assets
 COPY --from=ssr /app/frontend/ssr-dist/entry-server.js ./ssr/entry-server.js
 # Sujets et champs complémentaires : la même définition que le formulaire du site.
-COPY shared/package.json shared/contactQuestions.js shared/data.js shared/cmsCatalog.js shared/siteContent.js shared/commerceCatalog.js /app/shared/
+COPY shared/package.json shared/contactQuestions.js shared/data.js shared/cmsCatalog.js shared/siteContent.js shared/commerceCatalog.js shared/presentation.js /app/shared/
 
 # Volume des médias du CMS (MEDIA_DIR) : un volume nommé monté ici hérite de ce propriétaire.
 RUN mkdir -p /data/media && chown node:node /data/media

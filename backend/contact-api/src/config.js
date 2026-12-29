@@ -71,6 +71,19 @@ export const config = {
   coreApiTimeoutMs: int("CORE_API_TIMEOUT_MS", 8000),
   // Origine publique de ProDigital Account. Vide : la Vitrine n'envoie pas vers un hôte non configuré.
   accountPublicUrl: text("ACCOUNT_PUBLIC_URL").replace(/\/$/, ""),
+  // Calculs du configurateur par visiteur et par minute.
+  configuratorPerMinute: int("CONFIGURATOR_PER_MINUTE", 60),
+  // Espace client servi par le site sous /espace-client. Fermé tant que son identifiant de connexion n'est pas fourni :
+  // les liens de souscription mènent alors à ACCOUNT_PUBLIC_URL, comme avant. Adresses lues par le navigateur, aucun secret.
+  clientSpace: {
+    enabled: Boolean(text("CLIENT_SPACE_OIDC_CLIENT_ID")),
+    oidcClientId: text("CLIENT_SPACE_OIDC_CLIENT_ID"),
+    oidcIssuer: (text("CLIENT_SPACE_OIDC_ISSUER") || text("ADMIN_OIDC_ISSUER")).replace(/\/$/, ""),
+    coreUrl: (text("CLIENT_SPACE_CORE_URL") || text("CORE_API_URL", "https://api.pro-digital.net")).replace(/\/$/, ""),
+    supportUrl: text("CLIENT_SPACE_SUPPORT_URL"),
+    docsUrl: text("CLIENT_SPACE_DOCS_URL"),
+    contactEmail: text("CLIENT_SPACE_CONTACT_EMAIL"),
+  },
 
   cms: {
     // Organisation servie par ce backend (slug public, identique à VITE_CMS_ORG).
@@ -184,6 +197,14 @@ export function invalidConfig() {
       if (u.username || u.password || u.search || u.pathname !== "/") problems.push("ACCOUNT_PUBLIC_URL doit être une origine (schéma://hôte), sans chemin");
     } catch {
       problems.push("ACCOUNT_PUBLIC_URL n'est pas une URL valide");
+    }
+  }
+  if (config.clientSpace.enabled) {
+    const c = config.clientSpace;
+    if (!/^[A-Za-z0-9._-]{1,100}$/.test(c.oidcClientId)) problems.push("CLIENT_SPACE_OIDC_CLIENT_ID invalide");
+    for (const [name, value, required] of [["CLIENT_SPACE_OIDC_ISSUER", c.oidcIssuer, true], ["CLIENT_SPACE_CORE_URL", c.coreUrl, true], ["CLIENT_SPACE_SUPPORT_URL", c.supportUrl, false], ["CLIENT_SPACE_DOCS_URL", c.docsUrl, false]]) {
+      if (!value && !required) continue;
+      if (!/^https:\/\/[^\s/@?#]+(\/[^\s?#]*)?$/.test(value) && !/^http:\/\/(localhost|127\.0\.0\.1)(:\d{1,5})?(\/[^\s?#]*)?$/.test(value)) problems.push(`${name} doit être une adresse https (http seulement vers localhost), sans identifiants ni paramètres`);
     }
   }
   for (const origin of config.adminAllowedOrigins) {

@@ -43,7 +43,7 @@ export async function loadPublishedCommerce(signal) {
       products: normalizeCatalog(body),
       source: body.source || (Array.isArray(body.data) ? "core" : "unavailable"),
       reason: body.reason || "",
-      accountUrl: body.account?.url || "",
+      subscribeBase: body.account?.subscribe_base, accountUrl: body.account?.url || "",
     });
   } catch (error) {
     if (error?.name === "AbortError") throw error;
@@ -56,7 +56,8 @@ export async function loadPublishedCatalog(signal) {
     loadCatalog({ base: CMS_BASE, org: CMS_ORG, staticCatalog: STATIC, signal }),
     loadPublishedCommerce(signal),
   ]);
-  return { ...catalog, commerce };
+  // loadCatalog conserve le tableau statique par référence si la collection SaaS a échoué.
+  return { ...catalog, commerce, productsUnavailable: catalog.products === STATIC.products };
 }
 
 /** Brouillons de toutes les collections (administration, jeton requis), au format des contenus publiés. */
@@ -86,6 +87,11 @@ async function loadDraftCatalog(signal) {
   return { ...assembled, commerce: await loadPublishedCommerce(signal) };
 }
 
+export function publicCopy(product) {
+  const clean = value => /fiche d['’]essai du banc|\brecette technique\b/i.test(value) ? "" : value;
+  return { ...product, description:clean(product.description), tagline:clean(product.tagline) };
+}
+
 const CatalogContext = createContext({ ...STATIC, preview: { active: false, error: "" } });
 
 // Contenus publiés fournis par le rendu serveur (même données que l'API) : affichage identique dès le démarrage.
@@ -111,7 +117,8 @@ export function ContentProvider({ children, initial = null }) {
       .catch(() => { /* conserve le contenu intégré */ });
     return () => ac.abort();
   }, []);
-  const value = useMemo(() => ({ ...catalog, preview: { active: PREVIEW, error: previewError } }), [catalog, previewError]);
+  const value = useMemo(() => ({ ...catalog,
+    products: catalog.products.map(publicCopy), preview: { active: PREVIEW, error: previewError } }), [catalog, previewError]);
   return <CatalogContext.Provider value={value}>{children}</CatalogContext.Provider>;
 }
 
@@ -132,7 +139,17 @@ export function useSite() {
 
 /** Catalogue commercial public (Core), sans repli inventé. */
 export function useCommerce() {
-  return useCatalog().commerce ?? EMPTY_COMMERCE;
+  const commerce = useCatalog().commerce ?? EMPTY_COMMERCE;
+  // Les trois formules de lancement s’appliquent à tout le catalogue public.
+  // Les abonnements existants, y compris les anciennes offres, restent gérés par Account.
+  return useMemo(() => ({
+    ...commerce,
+    products: commerce.products.map(product => ({
+      ...product,
+      offers: product.offers.filter(offer => offer.offer_type !== "custom" &&
+        (offer.kind === "option" || ["solo", "pro", "business"].includes(offer.code))),
+    })),
+  }), [commerce]);
 }
 
 /** Adresse d'un visuel : média du CMS (identifiant) ou fichier du site (chemin). */

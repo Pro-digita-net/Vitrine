@@ -278,10 +278,14 @@ export function PageEditor({ slug: fixedSlug, only = null, embedded = false }) {
 
       <div className="a-editor">
         <div className="a-editor-main">
+          {shown.length > 3 && <nav aria-label="Sommaire des rubriques" className="a-card a-index">
+            <h2>Aller à une rubrique</h2>
+            {shown.map(section => <a href={`#section-${section.id}`} key={section.id}>{section.label}</a>)}
+          </nav>}
           {shown.map((section) => {
             const values = state.sections[section.id];
             return (
-              <section key={section.id} className={`a-card a-section${values.visible ? "" : " is-hidden"}`} id={`section-${section.id}`}>
+              <section key={section.id} tabIndex={-1} className={`a-card a-section${values.visible ? "" : " is-hidden"}`} id={`section-${section.id}`}>
                 <header className="a-card-head">
                   <h2>{section.label}</h2>
                   <Toggle checked={values.visible} onChange={(v) => setSection(section.id, { visible: v })} label={values.visible ? "Affichée" : "Masquée"} disabled={!canWrite} />

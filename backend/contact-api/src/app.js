@@ -5,7 +5,9 @@ import { handleAdminSite } from "./admin-site.js";
 import { handleCollect } from "./analytics.js";
 import { publishedCatalog } from "./site-content.js";
 import { handlePublicRoutes } from "./public-routes.js";
+import { handleClientSpace } from "./client-space.js";
 import { handleCommerceCatalog } from "./commerce-catalog.js";
+import { handleCommerceOffers } from "./commerce-offers.js";
 import { handleRender } from "./render.js";
 import { config } from "./config.js";
 import { getPool } from "./db.js";
@@ -161,7 +163,9 @@ export function createApp({ worker } = {}) {
         }
       }
       if (url.pathname === "/api/v1/collect") return await handleCollect(req, res, clientIp);
+      if (handleClientSpace(req, res, url)) return;
       if (await handleCommerceCatalog(req, res, url)) return;
+      if (await handleCommerceOffers(req, res, url, clientIp)) return;
       if (await handlePublicRoutes(req, res, url)) return;
       if (await handleRender(req, res, url)) return;
       if (url.pathname === "/api/contact-requests") {
@@ -207,7 +211,7 @@ export function createApp({ worker } = {}) {
     } catch (error) {
       if (error instanceof HttpError) {
         if (error.status >= 500) log.warn({ code: error.code, path: clip(url.pathname, 160) }, "Requête refusée (service dépendant indisponible)");
-        return send(res, error.status, { error: error.code, message: error.message }, error.headers);
+        return send(res, error.status, { error: error.code, message: error.message, ...(error.details ? { details: error.details } : {}) }, error.headers);
       }
       if (error instanceof ValidationError) {
         return send(res, 400, { error: "validation", message: validationSummary(error.errors), errors: error.errors });

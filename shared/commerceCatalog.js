@@ -43,6 +43,7 @@ export function accountOrigin(value) {
   if (!raw) return "";
   try {
     const url = new URL(raw);
+    if (url.username || url.password) return "";
     if (url.protocol === "https:") return url.origin;
     if (url.protocol === "http:" && /^(localhost|127\.0\.0\.1)$/.test(url.hostname)) return url.origin;
     return "";
@@ -88,7 +89,11 @@ function normalizeFeature(row) {
   return {
     code: code || name,
     kind: text(row.kind) || "feature",
-    name,
+    name: text(row.label) || name,
+    label: text(row.label),
+    summary: text(row.summary),
+    category: row.category?.code ? { code: text(row.category.code), name: text(row.category.name) } : null,
+    position: finite(row.position),
     description: text(row.description),
     unit: text(row.unit),
     period: text(row.period),
@@ -104,6 +109,11 @@ function normalizeOffer(row) {
   return {
     code,
     kind: text(row.kind) || "offer",
+    offer_type: text(row.offer_type),
+    highlighted: row.highlighted === true,
+    per_license: row.per_license === true,
+    requires: list(row.requires).map(text).filter(Boolean),
+    excludes: list(row.excludes).map(text).filter(Boolean),
     name,
     description: text(row.description),
     version: finite(row.version),
@@ -123,9 +133,14 @@ function normalizePrice(row) {
   if (!row || typeof row !== "object") return null;
   const amount = row.amount_cents === null || row.amount_cents === undefined ? null : finite(Number(row.amount_cents));
   const model = text(row.billing_model);
-  if (amount === null && model !== "custom" && model !== "free") return null;
+  if (!("starting" in row) && amount === null && model !== "custom" && model !== "free") return null;
   return {
     amount_cents: amount,
+    ...("starting" in row ? { starting: row.starting && Number.isFinite(row.starting.excl_tax_cents) ? {
+      licenses: finite(row.starting.licenses), excl_tax_cents: row.starting.excl_tax_cents,
+      tax_cents: finite(row.starting.tax_cents), incl_tax_cents: finite(row.starting.incl_tax_cents),
+    } : null } : {}),
+    licenses: row.licenses ? { included: finite(row.licenses.included), extra_amount_cents: finite(row.licenses.extra_amount_cents) } : null,
     currency: text(row.currency) || "EUR",
     interval: text(row.interval),
     billing_model: model,
@@ -133,7 +148,16 @@ function normalizePrice(row) {
     included_units: finite(row.included_units),
     tiers: list(row.tiers),
     tax_behavior: text(row.tax_behavior),
+    tax: normalizeTax(row.tax),
   };
+}
+
+/** Taxe calculée par Core selon le régime choisi dans Studio. Rien n'est recalculé ni supposé ici. */
+function normalizeTax(tax) {
+  if (!tax || typeof tax !== "object" || !["franchise", "vat"].includes(tax.regime)) return null;
+  const excl = finite(tax.excl_tax_cents);
+  const incl = finite(tax.incl_tax_cents);
+  return { regime: tax.regime, mention: text(tax.mention), excl_tax_cents: excl, incl_tax_cents: incl };
 }
 
 export function formatMoney(cents, currency = "EUR") {
@@ -152,21 +176,43 @@ const flatPriced = (price) => price.billing_model !== "custom" && Number.isFinit
 /** Libellé d'un tarif publié. Jamais de montant de remplacement. */
 export function formatPrice(price) {
   if (!price) return "Tarif non publié";
+  if ("starting" in price) {
+    if (!price.starting) return "Sur devis";
+    const vat = price.tax?.regime === "vat";
+    const amount = formatMoney(vat ? price.starting.incl_tax_cents : price.starting.excl_tax_cents, price.currency);
+    if (!amount) return "Tarif non publié";
+    const unit = INTERVALS[price.interval] || price.interval;
+    return [amount, vat ? "TTC" : "", unit && "/ " + unit, price.tax?.mention].filter(Boolean).join(" ");
+  }
   if (price.billing_model === "custom" || price.amount_cents === null) return "Sur devis";
   if (tiered(price)) return "Tarif par paliers";
   if (price.billing_model === "free" || price.amount_cents === 0) return "Gratuit";
-  const money = formatMoney(price.amount_cents, price.currency);
+  const vat = price.tax?.regime === "vat";
+  const money = formatMoney(vat ? price.tax.excl_tax_cents : price.amount_cents, price.currency);
+  if (vat && price.tax.incl_tax_cents == null) return "Tarif non publié";
   if (!money) return "Tarif non publié";
   const interval = INTERVALS[price.interval] || price.interval;
   const model = MODELS[price.billing_model];
-  const tax = price.tax_behavior === "inclusive" ? "TTC" : price.tax_behavior === "exclusive" ? "HT" : "";
+  const tax = vat ? `HT (${formatMoney(price.tax.incl_tax_cents, price.currency)} TTC)` : price.tax ? "· " + (price.tax.mention || "TVA non applicable") : price.tax_behavior === "inclusive" ? "TTC" : price.tax_behavior === "exclusive" ? "HT" : "";
   return [money, interval ? `/ ${interval}` : "", model && price.billing_model !== "flat" ? model : "", tax].filter(Boolean).join(" ");
 }
 
 export function offerPriceLabel(offer) {
   const prices = offer?.prices ?? [];
   if (!prices.length) return "Tarif non publié";
+  if (prices.some(p => "starting" in p)) {
+    return prices.map(p => {
+      const from = p.starting && (offer.offer_type === "custom" || (p.starting.licenses != null && offer.max_licenses > p.starting.licenses));
+      return (from ? "À partir de " : "") + formatPrice(p);
+    }).join(" · ");
+  }
   if (prices.every((p) => p.billing_model === "custom" || p.amount_cents === null)) return "Sur devis";
+  if (prices.some(p => "starting" in p)) {
+    return prices.map(p => {
+      const from = p.starting && (offer.offer_type === "custom" || (p.starting.licenses != null && offer.max_licenses > p.starting.licenses));
+      return (from ? "À partir de " : "") + formatPrice(p);
+    }).join(" · ");
+  }
   if (prices.every((p) => !tiered(p) && (p.billing_model === "free" || p.amount_cents === 0))) return "Gratuit";
   const priced = prices.filter(flatPriced);
   if (!priced.length) return prices.some(tiered) ? "Tarif par paliers" : "Tarif non publié";
@@ -175,16 +221,36 @@ export function offerPriceLabel(offer) {
   return priced.length > 1 ? `À partir de ${label}` : label;
 }
 
+// Comparer les montants réellement payables, jamais un tarif HT avec un TTC.
+export function publishedCents(price) {
+  if (!price || price.billing_model === "custom" || price.starting === null) return null;
+  const total = price.total ?? price.starting ?? price;
+  const cents = total.incl_tax_cents ?? (price.tax?.regime === "franchise" ? total.excl_tax_cents : null)
+    ?? (flatPriced(price) ? price.tax?.incl_tax_cents ?? (price.tax_behavior === "inclusive" ? price.amount_cents : null) : null);
+  return Number.isSafeInteger(cents) && cents >= 0 ? cents : null;
+}
+
+export function publicPrice(cents, currency, interval, tax) {
+  const amount = formatMoney(cents, currency).replace(/,00(?=\s)/, "");
+  return amount + (tax?.regime === "franchise" ? "" : " TTC") + "/" + INTERVALS[interval];
+}
+
 export function productPriceLabel(product) {
-  const offers = (product?.offers ?? []).filter((o) => o.kind !== "option");
-  if (!offers.length) return "Aucune offre publiée";
-  const labels = offers.map(offerPriceLabel);
-  if (labels.every((l) => l === "Tarif non publié")) return "Tarif non publié";
-  if (labels.every((l) => l === "Sur devis")) return "Sur devis";
-  const priced = offers.flatMap((o) => o.prices.filter(flatPriced));
-  if (!priced.length) return labels[0];
-  const lowest = priced.reduce((a, b) => (a.amount_cents <= b.amount_cents ? a : b));
-  return `À partir de ${formatPrice(lowest)}`;
+  const monthly = (product?.offers ?? []).filter(o => o.kind !== "option")
+    .flatMap(o => o.prices.filter(p => p.interval === "month"))
+    .map(price => ({ price, cents: publishedCents(price) })).filter(row => row.cents !== null);
+  if (!monthly.length) return "";
+  // Le catalogue français privilégie l’euro sans convertir d’autres devises.
+  const currency = monthly.some(row => row.price.currency === "EUR") ? "EUR" : monthly[0].price.currency;
+  const { price, cents } = monthly.filter(row => row.price.currency === currency)
+    .reduce((a, b) => a.cents <= b.cents ? a : b);
+  return "À partir de " + publicPrice(cents, currency, "month", price.tax);
+}
+
+export function twoMonthsFree(prices) {
+  const month = publishedCents(prices?.month);
+  const year = publishedCents(prices?.year);
+  return month > 0 && year === 10 * month;
 }
 
 export function trialOffers(products) {
@@ -218,19 +284,20 @@ export function subscribeHref({ account, application, plan, interval, trial, cur
   if (interval) params.set("interval", interval);
   if (currency) params.set("currency", currency);
   if (quantity) params.set("quantity", String(quantity));
-  if (trial) params.set("trial", "1");
+  if (trial) params.set("trial", account?.subscribe_base === "/espace-client" ? "true" : "1");
   const query = params.toString();
-  const origin = accountOrigin(account?.url);
+  if (account?.subscribe_base === "/espace-client") return "/espace-client/souscrire?" + params;
+  const origin = accountOrigin(account?.subscribe_base ?? account?.url);
   if (origin && account?.ready) return `${origin}/souscrire${query ? `?${query}` : ""}`;
   return `/souscrire${query ? `?${query}` : ""}`;
 }
 
-export function assembleCommerce({ products, source, reason, accountUrl }) {
+export function assembleCommerce({ products, source, reason, accountUrl, subscribeBase }) {
   const url = accountOrigin(accountUrl);
   return {
     products: Array.isArray(products) ? products : [],
     source: source || "unavailable",
     reason: reason || "",
-    account: { url, ready: Boolean(url) },
+    account: { url, ...(subscribeBase !== undefined ? { subscribe_base: subscribeBase === "/espace-client" ? subscribeBase : accountOrigin(subscribeBase) } : {}), ready: Boolean(subscribeBase === "/espace-client" || accountOrigin(subscribeBase ?? url)) },
   };
 }

@@ -1,4 +1,4 @@
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { ArrowUpRight, Check, CircleAlert, Download, Mail, Plus } from "lucide-react";
 import { contactEmail } from "../../shared/data.js";
 import {
@@ -20,35 +20,20 @@ const EMPTY = { given_name: "", family_name: "", email: "", company: "", subject
 const newKey = () => (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}`);
 
 function unavailableReason(status, code) {
-  const tag = code ? ` (erreur ${code})` : "";
-  if (code === "origin") return `L’origine de cette page n’est pas autorisée à envoyer une demande${tag}.`;
-  if (code === "content_type") return `Le format envoyé n’est pas du JSON${tag}.`;
-  if (code === "idempotency_key") return `La clé d’envoi est absente ou invalide${tag}.`;
-  if (code === "honeypot") return `Le champ anti-robot n’était pas vide${tag}.`;
-  if (code === "invalid_json") return `Le corps envoyé n’est pas un JSON valide${tag}.`;
-  if (code === "incomplete") return `La connexion a été coupée pendant l’envoi${tag}.`;
-  if (code === "conflict") return `Cette clé d’envoi a déjà servi pour une autre demande${tag}.`;
-  if (code === "too_large" || status === 413) return `La demande dépasse la taille acceptée par le serveur${tag}.`;
-  if (status === 405) return `Le serveur refuse la méthode utilisée${tag}.`;
-  if (status === 404) return `L’adresse d’envoi est introuvable${tag}.`;
-  if (status === 502 || status === 504) return `La passerelle n’a pas obtenu de réponse du service de contact (HTTP ${status})${tag}.`;
-  if (status === 503) return `Le service de contact est indisponible (HTTP 503)${tag}.`;
-  if (status >= 500) return `Le serveur a renvoyé une erreur interne (HTTP ${status})${tag}.`;
-  if (status) return `L’envoi a échoué (HTTP ${status})${tag}.`;
-  return "L’envoi a échoué sans code identifiable.";
+  if (status === 429) return "Plusieurs demandes ont été envoyées récemment. Patientez avant de réessayer."
+  if (status === 409) return "Une demande différente a déjà été reçue. Vérifiez votre message avant de le renvoyer."
+  if (code === "too_large" || status === 413) return "Votre demande est trop longue. Raccourcissez votre message ou contactez-nous par e-mail."
+  if (status === 400) return "Vérifiez les champs signalés puis réessayez."
+  if (status === 403 || status === 404 || status === 405) return "Ce formulaire ne peut pas transmettre votre demande. Utilisez le lien de contact par e-mail."
+  return "Le service ne répond pas correctement. Vérifiez la réception de votre demande avant de la renvoyer."
 }
 
 function networkReason(error) {
-  if (error?.name === "TimeoutError" || error?.name === "AbortError") {
-    return "Délai dépassé : le serveur de contact n’a pas répondu dans les 20 secondes.";
-  }
-  if (typeof navigator !== "undefined" && navigator.onLine === false) {
-    return "Aucune connexion Internet détectée : la demande n’a pas quitté cet appareil.";
-  }
-  const detail = typeof error?.message === "string" ? error.message.replace(/\s+/g, " ").trim().slice(0, 140) : "";
-  return detail
-    ? `Impossible de joindre le service de contact : ${detail}.`
-    : "Impossible de joindre le service de contact : le réseau ou le serveur n’a pas répondu.";
+  if (error?.name === "TimeoutError" || error?.name === "AbortError")
+    return "Le délai de réponse est dépassé. La réception de votre demande n’est pas confirmée."
+  if (typeof navigator !== "undefined" && navigator.onLine === false)
+    return "Vous semblez hors connexion. Reconnectez-vous puis réessayez sans quitter cette page."
+  return "Impossible de joindre le service. Vérifiez votre connexion puis réessayez."
 }
 
 const EMAIL_RE = /^[^\s@<>"(),;:]+@[^\s@<>"(),;:]+\.[^\s@<>"(),;:]{2,}$/;
@@ -141,6 +126,12 @@ export default function ContactForm({ initialSubject = "" }) {
   // Premier choix (expertise, « Formations », « Logiciels »…) ; `form.subject` reste le sujet précis.
   const [topic, setTopic] = useState(topicOf(initialSubject, catalog));
   const family = topicItems(topic, catalog);
+  const topicEdited = useRef(false);
+  useEffect(() => {
+    if (!knownInitial || topicEdited.current) return;
+    setTopic(topicOf(knownInitial, catalog));
+    setForm(previous => previous.subject === knownInitial ? previous : { ...previous, subject: knownInitial });
+  }, [knownInitial, catalog]);
   // Keep each subject's draft separately; only the selected subject is exported.
   const [drafts, setDrafts] = useState({});
   const [website, setWebsite] = useState(""); // champ piège anti-robots, invisible
@@ -169,12 +160,14 @@ export default function ContactForm({ initialSubject = "" }) {
   const update = (event) => {
     const { name, value } = event.target;
     event.target.setCustomValidity("");
+    if (name === "subject") topicEdited.current = true;
     setForm(previous => ({ ...previous, [name]: value }));
     edited();
   };
   const updateTopic = (event) => {
     const { value } = event.target;
     event.target.setCustomValidity("");
+    topicEdited.current = true;
     setTopic(value);
     // Une famille attend le choix précis dans la seconde liste ; sinon le choix est le sujet.
     setForm(previous => ({ ...previous, subject: topicItems(value, catalog) ? "" : value }));
@@ -203,7 +196,7 @@ export default function ContactForm({ initialSubject = "" }) {
       const data = await response.json().catch(() => null);
       if (!data || typeof data !== "object") {
         setFeedback({
-          message: `Le service a répondu HTTP ${response.status} sans message JSON. L’enregistrement n’est pas confirmé.`,
+          message: unavailableReason(response.status, data?.error),
           errors: [],
           code: "unreadable_response",
         });
@@ -217,25 +210,25 @@ export default function ContactForm({ initialSubject = "" }) {
         track("form_submit", { label: form.subject.slice(0, 80) });
       } else if ((response.status === 201 || response.status === 200) && !data.id) {
         setFeedback({
-          message: `Le service a répondu HTTP ${response.status} sans référence de demande. L’enregistrement n’est pas confirmé.`,
+          message: unavailableReason(response.status, data?.error),
           errors: [],
           code: data.error || "missing_id",
         });
         setStatus("unavailable");
       } else if (response.status === 400 || response.status === 409 || response.status === 429) {
         setFeedback({
-          message: data.message || unavailableReason(response.status, data.error),
+          message: unavailableReason(response.status, data.error),
           errors: Array.isArray(data.errors) ? data.errors : [],
-          code: data.error || "",
+          code: data.error || String(response.status),
         });
         setStatus("invalid");
         track("form_error", { label: data.error || "validation" });
         if (response.status === 409) keyRef.current = newKey();
       } else {
         setFeedback({
-          message: data.message || unavailableReason(response.status, data.error),
+          message: unavailableReason(response.status, data.error),
           errors: Array.isArray(data.errors) ? data.errors : [],
-          code: data.error || "",
+          code: data.error || String(response.status),
         });
         setStatus("unavailable");
       }
@@ -337,6 +330,10 @@ export default function ContactForm({ initialSubject = "" }) {
         {form.subject ? (requiredFields.length ? `${requiredFields.length} question${requiredFields.length > 1 ? "s" : ""} essentielle${requiredFields.length > 1 ? "s" : ""} ci-dessous, le reste est facultatif.` : "Les précisions ci-dessous sont facultatives.") : family ? (topic === "Formations" ? "Les formations sont classées par thème. Choisissez celle qui vous intéresse pour afficher les questions." : "Les logiciels sont classés par usage. Choisissez celui qui vous intéresse pour afficher les questions.") : "Vous hésitez ? Choisissez « Autre besoin » et expliquez votre situation."}
       </p>
       </section>
+      {!form.subject && <section className="form-step">
+        <StepTitle number="03">Précisions et pièces jointes</StepTitle>
+        <p className="contact-question-help">Choisissez votre sujet pour afficher les questions correspondantes.</p>
+      </section>}
       {form.subject && <fieldset className="form-step contact-questions" key={form.subject}>
         <StepTitle number="03" as="legend">{schema.title}</StepTitle>
         <p className="contact-question-help">{schema.hint}</p>
@@ -348,9 +345,13 @@ export default function ContactForm({ initialSubject = "" }) {
             {withLayout(optionalFields).map(({ field, wide }) => <Question key={field.id} field={field} wide={wide} value={answers[field.id]} onChange={updateAnswer} disabled={sending} hideOptionalTag />)}
           </div>
         </details>}
+        <details className="contact-optional">
+          <summary>Pièces jointes par e-mail</summary>
+          <p>Pour joindre des fichiers, <a href={emailHref}>ouvrir la demande dans votre messagerie</a> et y ajouter vos documents. Le formulaire envoie uniquement le texte.</p>
+        </details>
       </fieldset>}
       <section className="form-step">
-      <StepTitle number={form.subject ? "04" : "03"}>{formText.stepMessage}</StepTitle>
+      <StepTitle number="04">{formText.stepMessage === "Votre message" ? "Validation et envoi" : formText.stepMessage}</StepTitle>
       <label><span className="field-label">Votre demande en quelques mots <span className="required" aria-hidden="true">*</span></span>
         <textarea name="message" rows={5} placeholder={form.subject === "Support IT" ? "Présentez votre entreprise, votre organisation actuelle et ce que vous attendez d’un support informatique." : "Présentez votre activité et ajoutez le contexte utile à votre demande."} value={form.message} onChange={update} required minLength={10} maxLength={5000} aria-describedby="message-help" disabled={sending} />
       </label>
@@ -366,7 +367,7 @@ export default function ContactForm({ initialSubject = "" }) {
         <div>
           <h3 ref={resultRef} tabIndex={-1}>{formText.errorTitle}</h3>
           <p>{feedback.message}</p>
-          {feedback.code && <p className="contact-question-help">Code : {feedback.code}</p>}
+          {feedback.code && <details className="contact-question-help"><summary>Détail pour l’assistance</summary><p>{feedback.code}</p></details>}
           {!!feedback.errors.length && <ul>{feedback.errors.map(error => <li key={`${error.field}:${error.message}`}>{error.message}</li>)}</ul>}
         </div>
       </section>}
@@ -375,8 +376,8 @@ export default function ContactForm({ initialSubject = "" }) {
         <CircleAlert aria-hidden="true" />
         <div>
           <h3 id="unavailable-heading" ref={resultRef} tabIndex={-1}>{formText.unavailableTitle}</h3>
-          <p><strong>Raison :</strong> {feedback.message || "Le service est indisponible, sans précision renvoyée."}</p>
-          {feedback.code && <p className="contact-question-help">Code : {feedback.code}</p>}
+          <p>{feedback.message}</p>
+          {feedback.code && <details className="contact-question-help"><summary>Détail pour l’assistance</summary><p>{feedback.code}</p></details>}
           <p>{rich(formText.unavailableText, site.company.email)}</p>
           {!!feedback.errors.length && <ul>{feedback.errors.map(error => <li key={error.field || error.message}>{error.message}</li>)}</ul>}
           <button type="submit" className="button">{formText.retryLabel} <ArrowUpRight size={17} aria-hidden="true" /></button>

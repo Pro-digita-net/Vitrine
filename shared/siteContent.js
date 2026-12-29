@@ -359,46 +359,6 @@ export const SITE_PAGES = [
     ],
   },
   {
-    slug: "tarifs", path: "/tarifs", label: "Tarifs",
-    sections: [
-      sec("heading", "En-tête", [
-        f("eyebrow", "text", "Surtitre", "TARIFS"),
-        f("title", "rich", "Titre", "Les tarifs\n*publiés.*"),
-        f("text", "rich", "Texte", "Chaque montant affiché provient du catalogue commercial. Un tarif absent n’est pas remplacé par une estimation."),
-      ]),
-    ],
-  },
-  {
-    slug: "comparer", path: "/comparer", label: "Comparer les offres",
-    sections: [
-      sec("heading", "En-tête", [
-        f("eyebrow", "text", "Surtitre", "COMPARAISON"),
-        f("title", "rich", "Titre", "Comparer\n*les offres.*"),
-        f("text", "rich", "Texte", "La comparaison reprend les fonctionnalités, quotas et tarifs publiés pour le logiciel choisi."),
-      ]),
-    ],
-  },
-  {
-    slug: "demonstration", path: "/demonstration", label: "Démonstrations",
-    sections: [
-      sec("heading", "En-tête", [
-        f("eyebrow", "text", "Surtitre", "DÉMONSTRATION"),
-        f("title", "rich", "Titre", "Voir un logiciel\n*en situation.*"),
-        f("text", "rich", "Texte", "Lorsqu’une adresse de démonstration est publiée, elle est proposée ici. Sinon, la demande passe par le formulaire de contact."),
-      ]),
-    ],
-  },
-  {
-    slug: "essai", path: "/essai", label: "Essais",
-    sections: [
-      sec("heading", "En-tête", [
-        f("eyebrow", "text", "Surtitre", "ESSAI"),
-        f("title", "rich", "Titre", "Les essais\n*ouverts.*"),
-        f("text", "rich", "Texte", "Seules les offres dont une durée d’essai est publiée sont listées. L’ouverture de l’essai se fait dans ProDigital Account."),
-      ]),
-    ],
-  },
-  {
     slug: "souscrire", path: "/souscrire", label: "Souscription",
     sections: [
       sec("heading", "En-tête", [
@@ -475,7 +435,6 @@ export const SITE_SETTINGS = {
         { label: "Nos expertises", to: "/expertises" },
         { label: "Formations", to: "/formations" },
         { label: "Nos logiciels", to: "/solutions" },
-        { label: "Tarifs", to: "/tarifs" },
         { label: "Contact", to: "/contact" },
       ], { itemFields: [f("label", "text", "Libellé", ""), f("to", "link", "Lien", "")] }),
       f("bottomText", "text", "Mention centrale", "Web · Conseil · Formations · Logiciels"),
@@ -515,8 +474,8 @@ export const SITE_SETTINGS = {
       f("anotherLabel", "text", "Après envoi : nouvelle demande", "Envoyer une autre demande"),
       f("referenceLabel", "text", "Après envoi : libellé de la référence", "Référence de votre demande"),
       f("errorTitle", "text", "Demande refusée : titre", "Votre demande n’a pas été envoyée."),
-      f("unavailableTitle", "text", "Service indisponible : titre", "Votre demande n’a pas pu être enregistrée."),
-      f("unavailableText", "rich", "Service indisponible : texte (%email% = e-mail de contact)", "Rien n’a été envoyé. Vos réponses sont conservées sur cette page : vous pouvez réessayer, ou nous écrire directement à %email%."),
+      f("unavailableTitle", "text", "Service indisponible : titre", "Envoi non confirmé"),
+      f("unavailableText", "rich", "Service indisponible : texte (%email% = e-mail de contact)", "Vos réponses restent sur cette page. Vous pouvez aussi nous écrire à %email%."),
       f("retryLabel", "text", "Service indisponible : bouton", "Réessayer l’envoi"),
     ]),
     sec("faq", "Questions fréquentes (FAQ)", [
