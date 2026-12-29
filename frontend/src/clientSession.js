@@ -18,3 +18,8 @@ export function useClientSession() {
     client ? client.getState : () => visitor, () => visitor);
   return { client, state };
 }
+
+export function useSubscription(application) {
+  const { state } = useClientSession();
+  return state.subscriptions?.find(item => item.application === application);
+}

@@ -4,6 +4,8 @@ import {
   formatPrice,
   normalizeCatalog,
   offerPriceLabel,
+  productPriceLabel,
+  twoMonthsFree,
   subscribeHref,
 } from "./commerceCatalog.js";
 
@@ -82,3 +84,26 @@ assert.match(formatPrice(configured.offers[0].prices[0]), /6,00.*TTC.*an/);
 assert.equal(formatPrice(configured.offers[0].prices[1]), "Sur devis");
 assert.deepEqual(configured.offers[1].requires, ["b"]);
 assert.equal(configured.offers[1].per_license, true);
+
+// Prix d’appel : comparer les tarifs TTC du même mois et de la même devise.
+const monthly = (cents, overrides = {}) => ({
+  interval: "month", currency: "EUR", tax: { regime: "vat" },
+  starting: { incl_tax_cents: cents, excl_tax_cents: 400 }, ...overrides,
+});
+const card = (...offers) => productPriceLabel({ offers }).replace(/\s/g, " ");
+assert.equal(card(
+  { prices: [monthly(2700), monthly(100, { interval: "year" })] },
+  { prices: [monthly(500), monthly(80, { currency: "USD" })] },
+  { kind: "option", prices: [monthly(50)] },
+), "À partir de 5 € TTC/mois");
+assert.equal(card({ prices: [monthly(555)] }), "À partir de 5,55 € TTC/mois");
+assert.equal(card({ prices: [monthly(0)] }), "À partir de 0 € TTC/mois");
+assert.equal(card({ prices: [monthly(null), monthly(-1), monthly(500, { starting: null }), monthly(500, { interval: "year" })] }), "");
+assert.equal(card({ prices: [rate({ amount_cents: 50, tiers: steps, tax_behavior: "inclusive" })] }), "");
+assert.equal(card({ prices: [] }), "");
+assert.equal(card(), "");
+assert.equal(twoMonthsFree({ month: monthly(500), year: monthly(5000, { interval: "year" }) }), true);
+assert.equal(twoMonthsFree({ month: { total: { incl_tax_cents: 501 } }, year: { total: { incl_tax_cents: 5010 } } }), true);
+assert.equal(twoMonthsFree({ month: { incl_tax_cents: 500 }, year: { incl_tax_cents: 5001, months_free: 2 } }), false);
+assert.equal(twoMonthsFree({ year: { incl_tax_cents: 5000, months_free: 2 } }), false);
+assert.equal(twoMonthsFree({ month: monthly(0), year: monthly(0) }), false);

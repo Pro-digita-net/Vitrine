@@ -221,20 +221,36 @@ export function offerPriceLabel(offer) {
   return priced.length > 1 ? `À partir de ${label}` : label;
 }
 
+// Comparer les montants réellement payables, jamais un tarif HT avec un TTC.
+export function publishedCents(price) {
+  if (!price || price.billing_model === "custom" || price.starting === null) return null;
+  const total = price.total ?? price.starting ?? price;
+  const cents = total.incl_tax_cents ?? (price.tax?.regime === "franchise" ? total.excl_tax_cents : null)
+    ?? (flatPriced(price) ? price.tax?.incl_tax_cents ?? (price.tax_behavior === "inclusive" ? price.amount_cents : null) : null);
+  return Number.isSafeInteger(cents) && cents >= 0 ? cents : null;
+}
+
+export function publicPrice(cents, currency, interval, tax) {
+  const amount = formatMoney(cents, currency).replace(/,00(?=\s)/, "");
+  return amount + (tax?.regime === "franchise" ? "" : " TTC") + "/" + INTERVALS[interval];
+}
+
 export function productPriceLabel(product) {
-  const offers = (product?.offers ?? []).filter((o) => o.kind !== "option");
-  if (!offers.length) return "Aucune offre publiée";
-  if (offers.some(o => o.prices.some(p => "starting" in p))) {
-    const first = offers.find(o => o.prices.some(p => p.starting));
-    return first ? first.name + " · " + offerPriceLabel(first) : "Voir les offres";
-  }
-  const labels = offers.map(offerPriceLabel);
-  if (labels.every((l) => l === "Tarif non publié")) return "Tarif non publié";
-  if (labels.every((l) => l === "Sur devis")) return "Sur devis";
-  const priced = offers.flatMap((o) => o.prices.filter(flatPriced));
-  if (!priced.length) return labels[0];
-  const lowest = priced.reduce((a, b) => (a.amount_cents <= b.amount_cents ? a : b));
-  return `À partir de ${formatPrice(lowest)}`;
+  const monthly = (product?.offers ?? []).filter(o => o.kind !== "option")
+    .flatMap(o => o.prices.filter(p => p.interval === "month"))
+    .map(price => ({ price, cents: publishedCents(price) })).filter(row => row.cents !== null);
+  if (!monthly.length) return "";
+  // Le catalogue français privilégie l’euro sans convertir d’autres devises.
+  const currency = monthly.some(row => row.price.currency === "EUR") ? "EUR" : monthly[0].price.currency;
+  const { price, cents } = monthly.filter(row => row.price.currency === currency)
+    .reduce((a, b) => a.cents <= b.cents ? a : b);
+  return "À partir de " + publicPrice(cents, currency, "month", price.tax);
+}
+
+export function twoMonthsFree(prices) {
+  const month = publishedCents(prices?.month);
+  const year = publishedCents(prices?.year);
+  return month > 0 && year === 10 * month;
 }
 
 export function trialOffers(products) {

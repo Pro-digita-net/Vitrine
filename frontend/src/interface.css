@@ -8,6 +8,12 @@
 .pd .lines article > div,.pd .copy,.pd .show > div,.pd .footer-grid > div { min-width:0;overflow-wrap:anywhere }
 .pd .work-lead { max-width:64ch;margin:-20px 0 36px }
 .pd .atlas { scroll-margin-top:96px }
+.commerce-card .availability.price {font-size:14px;white-space:normal}
+.software-detail .breadcrumb {width:min(89%,1320px);padding-top:18px;font-size:14px;color:#d8e1e6}
+.software-detail .breadcrumb > span[aria-current] {color:var(--paper);overflow-wrap:anywhere}
+.software-detail .breadcrumb a {text-decoration:underline;text-underline-offset:4px}
+.software-detail .breadcrumb a:hover {color:var(--lime)}
+.software-detail .show {padding-top:clamp(24px,3vw,48px)}
 .pd .atlas .discover { font-size:16px; text-decoration:underline; text-underline-offset:5px;margin-top:16px }
 .pd .atlas .no-picture { display:block }
 .pd .enlarge img { aspect-ratio:1.23;object-fit:contain;background:#112535 }

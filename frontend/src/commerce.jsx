@@ -1,4 +1,5 @@
-import { ProductPricing } from "./Pricing.jsx";
+import { useSubscription } from "./clientSession.js";
+import { ProductPricing, SubscriptionAction, SubscriptionNotice } from "./Pricing.jsx";
 import { commercialText, ProductView, Invitation } from "./Showcase.jsx";
 import React from "react";
 import { Link, Navigate, useLocation, useParams, useSearchParams } from "react-router-dom";
@@ -110,11 +111,12 @@ export function LegacyCommerce() {
 function ProductCard({ product, fragment }) {
   const presentation = useCatalog().products.find(p => p.application === product.application);
   const description = commercialText(presentation, product);
+  const price = productPriceLabel(product);
   return (
     <Link className="commerce-card" to={`/logiciels/${product.application}${fragment}`}>
       <div className="product-meta">
         {product.category && <span className="category-label">{product.category}</span>}
-        <span className="availability price"><i />{productPriceLabel(product)}</span>
+        {price && <span className="availability price"><i />{price}</span>}
       </div>
       <h2>{product.name}</h2>
       {description && <p>{description}</p>}
@@ -228,9 +230,9 @@ export function CommerceDetail() {
   </li>);
   const contact = "/contact?solution=" + encodeURIComponent(product.name);
   return <>
-    <Breadcrumb items={[{ label: { crumb: "logiciels" }, to: "/logiciels" }, { label: product.name }]} />
     <div className="pd">
       <section className="atlas software-detail">
+        <Breadcrumb items={[{ label: { crumb: "logiciels" }, to: "/logiciels" }, { label: product.name }]} />
         <ProductView detail product={product} presentation={presentation} />
       </section>
       <section className="shell software-demo" id="demonstration">
@@ -266,6 +268,7 @@ export function SubscribePage() {
   const [params] = useSearchParams();
   const application = params.get("application") || "";
   const plan = params.get("plan") || "";
+  const subscription = useSubscription(application);
   const product = findProduct(commerce.products, application);
   const offer = findOffer(product, plan);
   const price = offer?.prices.find(p => supported(p) && (!params.get("interval") || p.interval === params.get("interval")) && (!params.get("currency") || p.currency === params.get("currency")));
@@ -290,7 +293,12 @@ export function SubscribePage() {
           {offer && <p><strong>Tarif publié :</strong> {offerPriceLabel(offer)}</p>}
           {offer?.trial_days ? <p><strong>Essai publié :</strong> {offer.trial_days} jour{offer.trial_days > 1 ? "s" : ""}.</p> : null}
         </div>
-        {!product?.subscribable || !price || !offer || offer.kind === "option" ? <Link className="quiet-link" to="/logiciels">Consulter les offres disponibles</Link> : commerce.account.ready ? (
+        {!product?.subscribable || !price || !offer || offer.kind === "option" ? <Link className="quiet-link" to="/logiciels">Consulter les offres disponibles</Link> : subscription ? (
+          <div className="rates subscription-recap">
+            <SubscriptionNotice subscription={subscription} />
+            <SubscriptionAction subscription={subscription} offer={offer} />
+          </div>
+        ) : commerce.account.ready ? (
           <>
             <p>{rich(heading.accountReady)}</p>
             {external ? <a className="button" href={href}>{heading.continueLabel} <Arrow /></a> : <Button to={href}>{heading.continueLabel}</Button>}
