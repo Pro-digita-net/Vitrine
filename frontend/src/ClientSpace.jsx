@@ -47,7 +47,7 @@ const config = window.__CLIENT_SPACE_CONFIG__;
 const header = <Header embedded />;
 function ClientFooter() {
   const { pathname } = useLocation();
-  const access = /^\/(connexion|inscription|mot-de-passe-oublie|auth\/callback|invitation|choisir-organisation)\/?$/i.test(pathname);
+  const access = /^\/(connexion|inscription|mot-de-passe-oublie|auth\/callback|invitation|confirmer-email|choisir-organisation)\/?$/i.test(pathname);
   return access ? null : <Footer />;
 }
 const footer = <ClientFooter />;

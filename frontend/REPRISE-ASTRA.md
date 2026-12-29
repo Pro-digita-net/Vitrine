@@ -2,6 +2,14 @@
 
 Branche `astra/vitrine-refonte` basée sur `commercial/refonte-2026-12` à 53bb14d (PR #10). Conserver cette base pour la recette. Les changements portent sur frontend et les fonctions de transformation du catalogue dans shared. Aucun changement dans backend.
 
+## Account 1.0.0-rc.11 · 29 décembre 2026 · PR #12
+
+Source Account `2432918aef496908c7ea9c4cdc765f93e4a44138`. SHA-256 de l'archive `e997ffd57b41ba5bc14b599cf8e8046499a84ef689ac0c4deaf17a923f4ba819`. Demande Core 073.
+
+- La session expose `subscriptions` : une offre en cours par logiciel et l'adresse pour en changer. Les tarifs affichent « Votre offre actuelle » et « Passer à ». Vérifié avec une vraie connexion Keycloak.
+- Nouvel écran `/espace-client/confirmer-email`, sans pied de page.
+- Un seul thème ivoire, plus de réglage d'apparence.
+
 ## Account 1.0.0-rc.10 · 28 décembre 2026 · PR #11
 
 Source Account `824425bee8f21e8d9aba54bd802e8d829bb15260`. Archive vérifiée avant copie dans vendor (SHA-256 `769dacf0f50b5114423f0dcc92e106199b156273d03b0bfb425aa191a69034be`). Correctif de livraison appliqué à b75c5c4. La RC9 reste archivée.
