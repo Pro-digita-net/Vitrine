@@ -3,8 +3,9 @@
 // expiration et organisation contrôlés. Un jeton valide ne donne aucun droit à lui seul :
 // la permission métier (cms.read / cms.write / cms.publish, requests.read / requests.retry) est exigée route par route.
 // Aucun mode « identité locale » : sans émetteur configuré, l'administration est fermée.
+// Studio présente un accès délivré par ProDigital Core à sa session (préfixe « pdsite_ ») : Core confirme la personne et ses droits.
 
-import { createPublicKey, verify as verifySignature } from "node:crypto";
+import { createHash, createPublicKey, verify as verifySignature } from "node:crypto";
 import { config } from "./config.js";
 import { HttpError } from "./http.js";
 import { features, getPool } from "./db.js";
@@ -140,6 +141,26 @@ export function permissionsOf(claims) {
   return new Set(PERMISSIONS.filter((p) => names.has(p) || names.has(`vitrine.${p}`)));
 }
 
+// Accès de Studio déjà confirmés : relecture de Core au plus toutes les 30 s pour une consultation, à chaque appel pour une modification.
+const SITE_ACCESS = /^pdsite_[A-Za-z0-9_-]{43}$/, CONFIRMED_MS = 30000;
+let confirmed = new Map();
+async function verifySiteAccess(token, fresh) {
+  const key = createHash("sha256").update(token).digest("hex"), known = confirmed.get(key);
+  if (known && !fresh && known.until > Date.now()) return known.who;
+  const unavailable = () => new HttpError(503, "core_unavailable", "ProDigital Core ne répond pas : administration momentanément indisponible.");
+  let res;
+  try {
+    res = await fetch(`${config.coreApiUrl}/iam/v1/site/access/verify`, { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ token }), redirect: "error", signal: AbortSignal.timeout(config.coreApiTimeoutMs) });
+  } catch { throw unavailable(); }
+  const answer = await res.json().catch(() => null); // toujours lue : une réponse abandonnée garde la connexion à Core ouverte
+  if (res.status === 403) { confirmed.delete(key); throw unauthorized("accès terminé", "token_expired"); }
+  const who = res.ok ? answer?.data : null;
+  if (typeof who?.user_id !== "string" || !Array.isArray(who.permissions)) throw unavailable();
+  for (const [k, v] of confirmed) if (v.until <= Date.now() || confirmed.size >= 500) confirmed.delete(k);
+  confirmed.set(key, { who, until: Math.min(Date.now() + CONFIRMED_MS, Date.parse(who.expires_at) || 0) });
+  return who;
+}
+
 /**
  * Authentifie une requête d'administration et contrôle le tenant.
  * @returns {{ actor: string, permissions: Set<string> }}
@@ -148,6 +169,15 @@ export async function authenticate(req) {
   if (!adminEnabled()) throw new HttpError(503, "admin_disabled", "Administration fermée : aucun fournisseur d'identité configuré.");
   const match = /^Bearer\s+([A-Za-z0-9._~+/=-]+)$/.exec(String(req.headers.authorization ?? ""));
   if (!match) throw new HttpError(401, "missing_token", "Jeton d'accès requis.", { "WWW-Authenticate": "Bearer" });
+  if (SITE_ACCESS.test(match[1])) {
+    const who = await verifySiteAccess(match[1], req.method !== "GET");
+    if (who.organization !== config.cms.organization) throw new HttpError(403, "organization", "Organisation non autorisée pour ce jeton.", {}, { cause: "mismatch" });
+    // Même auteur qu'avec une connexion directe à /admin : l'historique et l'audit ne se dédoublent pas.
+    const actor = (who.subject ? `${who.issuer}#${who.subject}` : `core#${who.user_id}`).slice(0, 300);
+    const profile = { name: String(who.name ?? who.email ?? "").slice(0, 200), email: String(who.email ?? "").slice(0, 200) };
+    rememberActor(actor, profile).catch(() => {});
+    return { actor, permissions: new Set(PERMISSIONS.filter((p) => who.permissions.includes(p))), profile };
+  }
   const claims = await verifyToken(match[1]);
   const org = claims[config.oidc.organizationClaim];
   const orgs = Array.isArray(org) ? org : [org];
@@ -172,4 +202,5 @@ export function requirePermission(identity, ...needed) {
 export function resetAuthCache() {
   cache = { keys: null, at: 0, jwksUri: "" };
   lastForcedRefresh = 0;
+  confirmed = new Map();
 }

@@ -66,9 +66,9 @@ Rôles dans le jeton : laisser la portée par défaut `roles` (mapper *client ro
 *Client scopes › vitrine-site-dedicated › Scope* : **Full scope allowed : Off**, puis ajouter les 5 rôles du client
 `vitrine-admin` (le jeton ne porte alors que les rôles utiles à la Vitrine).
 
-Si le Site Manager de Studio appelle aussi la Vitrine : mêmes mappers (Audience `vitrine-admin`, `organization`) sur la
-portée dédiée du client de Studio. Vérifier ensuite que Core accepte toujours les jetons de Studio (audience multiple).
-Le client confidentiel ou public de Studio garde sa propre audience : on ajoute, on ne remplace rien.
+Studio n'a besoin d'aucun réglage ici : il présente un accès de cinq minutes que ProDigital Core délivre à sa session
+(`POST /iam/v1/site/access`), et le serveur du site le fait confirmer par Core. Les droits sont ceux de Core
+(`requests.retry` suit `requests.write`). La connexion Keycloak décrite ici sert à `/admin`.
 
 Réponses de l'API du site quand un réglage manque (la connexion elle-même n'est pas en cause) :
 
