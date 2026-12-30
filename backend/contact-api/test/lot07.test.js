@@ -172,6 +172,26 @@ test("jetons : signature, émetteur, audience, expiration, algorithme et organis
   assert.equal((() => { try { auth.requirePermission(reader, "cms.publish"); } catch (e) { return e.status; } })(), 403, "un jeton valide ne donne pas le droit de publier");
 });
 
+test("accès de Studio : Core confirme la personne et ses droits ; expiration, autre organisation et panne ne se confondent pas", async () => {
+  let reply = [200, {}], calls = [];
+  const saved = config.coreApiUrl;
+  config.coreApiUrl = (await serve(async (req, res) => { let b = ""; for await (const c of req) b += c; calls.push([req.url, JSON.parse(b), req.headers.authorization]); res.writeHead(reply[0], { "content-type": "application/json" }); res.end(JSON.stringify(reply[1])); })).replace(/\/$/, "");
+  auth.resetAuthCache();
+  try {
+    const token = `pdsite_${"A".repeat(43)}`, who = { user_id: "u1", issuer: config.oidc.issuer, subject: "user-1", organization: "prodigital", name: "Camille Laurent", email: "camille@example.com", permissions: ["cms.read", "requests.read", "infra.admin"], expires_at: new Date(Date.now() + 300000).toISOString() };
+    const ask = (method = "GET", t = token) => auth.authenticate({ method, ...reqWith(t) }), why = async (...a) => { const e = await ask(...a).catch((x) => x); return [e.status, e.code]; };
+    reply = [200, { data: who }];
+    const id = await ask();
+    assert.equal(id.actor, `${config.oidc.issuer}#user-1`, "même auteur qu'avec /admin"); assert.deepEqual([...id.permissions], ["cms.read", "requests.read"]); assert.equal(id.profile.name, "Camille Laurent");
+    assert.deepEqual(calls[0], ["/iam/v1/site/access/verify", { token }, undefined]);
+    await ask(); assert.equal(calls.length, 1, "consultation : confirmation gardée 30 s"); await ask("POST"); assert.equal(calls.length, 2, "modification : relue à chaque fois");
+    reply = [403, { error: { code: "invalid_access" } }]; assert.deepEqual(await why("POST"), [401, "token_expired"]); assert.deepEqual(await why(), [401, "token_expired"], "le refus efface la confirmation gardée");
+    reply = [200, { data: { ...who, organization: "autre-org" } }]; assert.deepEqual(await why(), [403, "organization"]);
+    auth.resetAuthCache(); reply = [500, {}]; assert.deepEqual(await why(), [503, "core_unavailable"]); reply = [200, { data: {} }]; assert.deepEqual(await why(), [503, "core_unavailable"]);
+    const n = calls.length; assert.deepEqual(await why("GET", "pdsite_court"), [401, "invalid_token"]); assert.equal(calls.length, n);
+  } finally { config.coreApiUrl = saved; auth.resetAuthCache(); }
+});
+
 test("STU-01 : session expirée, réglage manquant et droit manquant ne se confondent pas ; aucun refus n'est levé", async () => {
   const jwks = await serve((req, res) => { res.writeHead(200, { "content-type": "application/json" }); res.end(JSON.stringify({ keys: [jwk] })); });
   config.oidc.jwksUrl = jwks;
